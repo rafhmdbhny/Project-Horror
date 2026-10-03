@@ -2,8 +2,9 @@
 %TAG !u! tag:unity3d.com,2011:
 --- !u!78 &1
 TagManager:
-  serializedVersion: 2
-  tags: []
+  serializedVersion: 3
+  tags:
+  - Enemy
   layers:
   - Default
   - TransparentFX
@@ -41,3 +42,26 @@ TagManager:
   - name: Default
     uniqueID: 0
     locked: 0
+  - name: Ground
+    uniqueID: 1171026161
+    locked: 0
+  - name: WalkInfront
+    uniqueID: 166382571
+    locked: 0
+  - name: WalkinfrontDecor
+    uniqueID: 2373585249
+    locked: 0
+  - name: Floor Decoration
+    uniqueID: 1836656235
+    locked: 0
+  - name: Player/DyanamicObject
+    uniqueID: 3744455447
+    locked: 0
+  - name: WalkBehind
+    uniqueID: 328578879
+    locked: 0
+  - name: UI
+    uniqueID: 1833915421
+    locked: 0
+  m_RenderingLayers:
+  - Default
