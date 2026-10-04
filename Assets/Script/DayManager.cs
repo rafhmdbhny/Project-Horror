@@ -1,7 +1,10 @@
 using UnityEngine;
+using UnityEngine.Video;
 
 public class DayManager : MonoBehaviour
 {
+    public static DayManager Instance { get; private set; }
+
     [Header("Day Info")]
     public int currentDay = 1;
     public bool isNight = false;
@@ -12,6 +15,12 @@ public class DayManager : MonoBehaviour
     
     [Tooltip("Tarik ke-3 Notebook dari Hierarchy ke slot ini")]
     public QuizTrigger[] allNotebookTriggers; 
+
+    [Header("Sleep Cutscene Videos")]
+    public InteractVideoTrigger sleepTrigger;
+    public VideoClip videoDay1To2;
+    public VideoClip videoDay2To3;
+    public VideoClip videoDay3ToNight;
 
     [Header("Night Phase Settings")]
     public GameObject globalLight; // Lampu utama (dimatikan saat malam)
@@ -24,10 +33,23 @@ public class DayManager : MonoBehaviour
     [Header("Exit Path Barrier")]
     public GameObject exitBarrier;  // Objek penghalang gaib lorong keluar
 
+    private void Awake()
+    {
+        if (Instance != null && Instance != this)
+        {
+            Debug.LogError("Only one DayManager can be active at a time.", this);
+            enabled = false;
+            return;
+        }
+
+        Instance = this;
+    }
+
     private void Start()
     {
         canSleep = false;
         isNight = false;
+        UpdateVideoClip(currentDay);
 
         // Kunci/tutup lorong keluar sejak awal permainan
         if (exitBarrier != null)
@@ -38,6 +60,12 @@ public class DayManager : MonoBehaviour
 
     public void NextDay()
     {
+        if (!canSleep)
+        {
+            Debug.Log("Pergantian hari diabaikan karena pemain belum bisa tidur atau hari ini sudah diproses.");
+            return;
+        }
+
         // JIKA DI DAY 3: Masuk ke fase MALAM DAY 3
         if (currentDay == 3)
         {
@@ -51,6 +79,7 @@ public class DayManager : MonoBehaviour
         // UNTUK DAY 1 & DAY 2: Lanjut ke hari berikutnya
         currentDay++;
         canSleep = false;
+        UpdateVideoClip(currentDay);
         Debug.Log($"--- SELAMAT DATANG DI DAY {currentDay} ---");
 
         ResetNotebooksAndQuiz();
@@ -60,6 +89,7 @@ public class DayManager : MonoBehaviour
     {
         isNight = true;
         canSleep = false; // Matikan izin tidur
+        UpdateVideoClip(currentDay);
         Debug.Log("--- MEMASUKI DAY 3 (MALAM HARI) ---");
 
         // Ubah pencahayaan menjadi malam
@@ -109,6 +139,27 @@ public class DayManager : MonoBehaviour
                     trigger.ResetTrigger();
                 }
             }
+        }
+    }
+
+    private void UpdateVideoClip(int day)
+    {
+        if (sleepTrigger == null)
+        {
+            return;
+        }
+
+        if (day == 1) sleepTrigger.videoToPlay = videoDay1To2;
+        else if (day == 2) sleepTrigger.videoToPlay = videoDay2To3;
+        else if (day == 3) sleepTrigger.videoToPlay = videoDay3ToNight;
+        else sleepTrigger.videoToPlay = null;
+    }
+
+    private void OnDestroy()
+    {
+        if (Instance == this)
+        {
+            Instance = null;
         }
     }
 

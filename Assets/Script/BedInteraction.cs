@@ -46,6 +46,12 @@ public class BedInteraction : MonoBehaviour
 
     private void TryToSleep()
     {
+        // The cutscene trigger owns the sleep interaction when one is configured.
+        if (DayManager.Instance != null && DayManager.Instance.sleepTrigger != null)
+        {
+            return;
+        }
+
         // Menggunakan GetCanSleep() untuk menghindari error protection level (CS0122)
         if (dayManager != null && dayManager.GetCanSleep())
         {
