@@ -13,7 +13,7 @@ public class ExitEndingTrigger : MonoBehaviour
     public VideoClip creditCutscene;    // Video Credit Scene / Ending
 
     [Header("Scene Settings")]
-    public string winSceneName = "WinScene"; // Nama Scene Win di Unity
+    public string mainMenuSceneName = "MainMenu";
 
     private bool isPlaying = false;
 
@@ -61,8 +61,8 @@ public class ExitEndingTrigger : MonoBehaviour
         }
         else
         {
-            // Jika video credit belum dipasang, langsung pindah ke Win Scene
-            LoadWinScene();
+            // If no credit video is assigned, return to the main menu immediately.
+            LoadMainMenu();
         }
     }
 
@@ -77,14 +77,14 @@ public class ExitEndingTrigger : MonoBehaviour
 
         if (videoPanelUI != null) videoPanelUI.SetActive(false);
 
-        // Pindah ke Scene Win setelah credit selesai
-        LoadWinScene();
+        // Return to the main menu after the credits finish.
+        LoadMainMenu();
     }
 
-    private void LoadWinScene()
+    private void LoadMainMenu()
     {
-        Debug.Log("--- CREDIT SCENE SELESAI, BERPINDAH KE WIN SCENE ---");
-        SceneManager.LoadScene(winSceneName);
+        Debug.Log("--- CREDIT SCENE SELESAI, KEMBALI KE MAIN MENU ---");
+        SceneManager.LoadScene(mainMenuSceneName);
     }
 
     private void OnDestroy()

@@ -1718,7 +1718,7 @@ VideoPlayer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2016869852}
   m_Enabled: 1
-  m_VideoClip: {fileID: 32900000, guid: f1a11d07438de99479a3a8b11d11e710, type: 3}
+  m_VideoClip: {fileID: 32900000, guid: 45e3802f39279844aba6373e5ac232fb, type: 3}
   m_TargetCameraAlpha: 1
   m_TargetCamera3DLayout: 0
   m_TargetCamera: {fileID: 0}
