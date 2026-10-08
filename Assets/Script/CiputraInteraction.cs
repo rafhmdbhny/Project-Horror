@@ -49,9 +49,9 @@ public class CiputraInteraction : MonoBehaviour
         if (ciputraObject != null) ciputraObject.SetActive(true);
         if (cameraCiputra != null) cameraCiputra.gameObject.SetActive(true);
 
-        // Ubah Layar jadi Split-Screen Landscape (Atas - Bawah)
-        if (cameraAraya != null) cameraAraya.rect = new Rect(0f, 0.5f, 1f, 0.5f);  // Atas
-        if (cameraCiputra != null) cameraCiputra.rect = new Rect(0f, 0f, 1f, 0.5f); // Bawah
+        // Ubah layar jadi split-screen kiri-kanan.
+        if (cameraAraya != null) cameraAraya.rect = new Rect(0f, 0f, 0.5f, 1f);     // Kiri
+        if (cameraCiputra != null) cameraCiputra.rect = new Rect(0.5f, 0f, 0.5f, 1f); // Kanan
 
         // Sembunyikan icon tombol F setelah interaksi
         if (promptF != null) promptF.SetActive(false);
