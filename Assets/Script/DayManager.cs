@@ -10,6 +10,14 @@ public class DayManager : MonoBehaviour
     public bool isNight = false;
     public bool canSleep = false;
 
+    [Header("Split Screen by Day")]
+    [SerializeField] private Camera cameraAraya;
+    [SerializeField] private Camera cameraCiputra;
+    [SerializeField] private GameObject ciputraObject;
+
+    [Header("Note Ciputra Reference")]
+    [SerializeField] private CiputraInteraction noteCiputra;
+
     [Header("References")]
     public MathQuizManager mathQuizManager;
     
@@ -50,6 +58,7 @@ public class DayManager : MonoBehaviour
         canSleep = false;
         isNight = false;
         UpdateVideoClip(currentDay);
+        UpdateDayState();
 
         // Kunci/tutup lorong keluar sejak awal permainan
         if (exitBarrier != null)
@@ -79,6 +88,7 @@ public class DayManager : MonoBehaviour
         // UNTUK DAY 1 & DAY 2: Lanjut ke hari berikutnya
         currentDay++;
         canSleep = false;
+        UpdateDayState();
         UpdateVideoClip(currentDay);
         Debug.Log($"--- SELAMAT DATANG DI DAY {currentDay} ---");
 
@@ -139,6 +149,27 @@ public class DayManager : MonoBehaviour
                     trigger.ResetTrigger();
                 }
             }
+        }
+    }
+
+    public void UpdateDayState()
+    {
+        if (noteCiputra != null)
+        {
+            noteCiputra.SetDay2Available(currentDay >= 2);
+        }
+
+        if (cameraAraya == null || cameraCiputra == null || ciputraObject == null)
+        {
+            Debug.LogWarning("Assign Camera Araya, Camera Ciputra, dan objek Ciputra di DayManager.", this);
+            return;
+        }
+
+        if (currentDay == 1)
+        {
+            cameraAraya.rect = new Rect(0f, 0f, 1f, 1f);
+            cameraCiputra.gameObject.SetActive(false);
+            ciputraObject.SetActive(false);
         }
     }
 

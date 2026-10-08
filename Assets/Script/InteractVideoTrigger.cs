@@ -45,8 +45,13 @@ public class InteractVideoTrigger : MonoBehaviour
 
         if (videoToPlay == null)
         {
-            Debug.LogWarning("VideoClip belum diisi di DayManager untuk hari ini!");
-            if (DayManager.Instance != null) DayManager.Instance.NextDay();
+            Debug.LogError("VideoClip tidur belum diisi di DayManager untuk hari ini. Hari tidak dilanjutkan.", this);
+            return;
+        }
+
+        if (videoPlayer == null)
+        {
+            Debug.LogError("VideoPlayer belum di-assign pada InteractVideoTrigger. Cutscene tidur tidak dapat diputar.", this);
             return;
         }
 
@@ -55,16 +60,13 @@ public class InteractVideoTrigger : MonoBehaviour
 
         if (pressFPrompt != null) pressFPrompt.SetActive(false);
 
-        if (videoPlayer != null)
-        {
-            // WAJIB: Unsubscribe dulu listener lama agar tidak pernah menumpuk
-            videoPlayer.loopPointReached -= OnVideoEnd;
-            videoPlayer.loopPointReached += OnVideoEnd;
+        // WAJIB: Unsubscribe dulu listener lama agar tidak pernah menumpuk
+        videoPlayer.loopPointReached -= OnVideoEnd;
+        videoPlayer.loopPointReached += OnVideoEnd;
 
-            videoPlayer.clip = videoToPlay;
-            if (videoPanelUI != null) videoPanelUI.SetActive(true);
-            videoPlayer.Play();
-        }
+        videoPlayer.clip = videoToPlay;
+        if (videoPanelUI != null) videoPanelUI.SetActive(true);
+        videoPlayer.Play();
     }
 
     private void OnVideoEnd(VideoPlayer vp)
