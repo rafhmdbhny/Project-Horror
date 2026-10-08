@@ -10,9 +10,6 @@ public class InteractVideoTrigger : MonoBehaviour
     [Header("UI Prompt (Opsional)")]
     public GameObject pressFPrompt; 
 
-    [HideInInspector]
-    public VideoClip videoToPlay; 
-
     private bool isPlayerInRange = false;
     private bool isPlaying = false;
     private bool isProcessing = false; // Kunci pengaman agar tidak bisa dipanggil 2x
@@ -30,7 +27,7 @@ public class InteractVideoTrigger : MonoBehaviour
         {
             if (DayManager.Instance != null && DayManager.Instance.canSleep)
             {
-                PlayVideoCutscene();
+                DayManager.Instance.PlaySleepCutscene();
             }
             else
             {
@@ -41,18 +38,29 @@ public class InteractVideoTrigger : MonoBehaviour
 
     public void PlayVideoCutscene()
     {
-        if (isPlaying || isProcessing) return;
-
-        if (videoToPlay == null)
+        if (DayManager.Instance == null)
         {
-            Debug.LogError("VideoClip tidur belum diisi di DayManager untuk hari ini. Hari tidak dilanjutkan.", this);
+            Debug.LogError("DayManager tidak ditemukan. Cutscene tidur tidak dapat diputar.", this);
             return;
+        }
+
+        DayManager.Instance.PlaySleepCutscene();
+    }
+
+    public bool TryPlayVideoCutscene(VideoClip clip)
+    {
+        if (isPlaying || isProcessing) return false;
+
+        if (clip == null)
+        {
+            Debug.LogError("VideoClip tidur untuk hari ini belum diisi di DayManager.", this);
+            return false;
         }
 
         if (videoPlayer == null)
         {
             Debug.LogError("VideoPlayer belum di-assign pada InteractVideoTrigger. Cutscene tidur tidak dapat diputar.", this);
-            return;
+            return false;
         }
 
         isPlaying = true;
@@ -64,9 +72,10 @@ public class InteractVideoTrigger : MonoBehaviour
         videoPlayer.loopPointReached -= OnVideoEnd;
         videoPlayer.loopPointReached += OnVideoEnd;
 
-        videoPlayer.clip = videoToPlay;
+        videoPlayer.clip = clip;
         if (videoPanelUI != null) videoPanelUI.SetActive(true);
         videoPlayer.Play();
+        return true;
     }
 
     private void OnVideoEnd(VideoPlayer vp)

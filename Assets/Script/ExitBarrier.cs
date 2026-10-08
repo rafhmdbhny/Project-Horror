@@ -1,13 +1,12 @@
 using UnityEngine;
-using UnityEngine.SceneManagement; // Diperlukan untuk pindah Scene Win
 
 public class ExitBarrier : MonoBehaviour
 {
     [Header("UI Prompt")]
     public GameObject pressEPrompt; // UI "Tekan E"
 
-    [Header("Scene Target")]
-    public string winSceneName = "WinScene"; // Nama Scene Win kamu
+    [Header("Ending")]
+    [SerializeField] private ExitEndingTrigger exitEndingTrigger;
 
     [Header("Solid Collider (Tembok Penghalang)")]
     public Collider2D solidCollider; // Tarik BoxCollider2D (yang non-trigger) ke sini
@@ -37,6 +36,17 @@ public class ExitBarrier : MonoBehaviour
 
     private void UnlockAndEscape()
     {
+        if (exitEndingTrigger == null)
+        {
+            Debug.LogError("Exit Ending Trigger belum di-assign pada ExitBarrier.", this);
+            return;
+        }
+
+        if (!exitEndingTrigger.TryPlayEnding())
+        {
+            return;
+        }
+
         if (pressEPrompt != null) pressEPrompt.SetActive(false);
 
         // Matikan tembok penghalang fisik
@@ -45,10 +55,7 @@ public class ExitBarrier : MonoBehaviour
             solidCollider.enabled = false;
         }
 
-        Debug.Log("--- BARRIER DIBUKA DENGAN KUNCI! PINDAH KE SCENE WIN ---");
-
-        // Langsung pindah ke Scene Win
-        SceneManager.LoadScene(winSceneName);
+        Debug.Log("--- BARRIER DIBUKA DENGAN KUNCI! ENDING DIMULAI ---");
     }
 
     private void OnTriggerEnter2D(Collider2D other)

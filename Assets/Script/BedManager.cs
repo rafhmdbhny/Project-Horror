@@ -57,16 +57,13 @@ public class BedManager : MonoBehaviour
             return;
         }
 
-        // Sembunyikan prompt F di kedua kasur
-        if (arayaBed != null && arayaBed.promptUI != null) arayaBed.promptUI.SetActive(false);
-        if (ciputraBed != null && ciputraBed.promptUI != null) ciputraBed.promptUI.SetActive(false);
-
-        if (dayManager.sleepTrigger == null)
+        if (!dayManager.PlaySleepCutscene())
         {
-            Debug.LogError("Sleep Trigger belum di-assign di DayManager; hari tidak bisa dilanjutkan.", this);
             return;
         }
 
-        dayManager.sleepTrigger.PlayVideoCutscene();
+        // Sembunyikan prompt F hanya setelah cutscene berhasil dimulai.
+        if (arayaBed != null && arayaBed.promptUI != null) arayaBed.promptUI.SetActive(false);
+        if (ciputraBed != null && ciputraBed.promptUI != null) ciputraBed.promptUI.SetActive(false);
     }
 }

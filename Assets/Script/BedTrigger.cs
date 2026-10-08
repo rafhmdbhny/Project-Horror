@@ -37,9 +37,10 @@ public class BedTrigger : MonoBehaviour
                     // Cek apakah pemain sudah boleh tidur (setelah selesaikan 3 notebook)
                     if (dayManager.GetCanSleep())
                     {
-                        dayManager.NextDay(); // Panggil fungsi ganti hari
-                        
-                        if (spriteTombolE != null) spriteTombolE.SetActive(false);
+                        if (dayManager.PlaySleepCutscene() && spriteTombolE != null)
+                        {
+                            spriteTombolE.SetActive(false);
+                        }
                     }
                     else
                     {

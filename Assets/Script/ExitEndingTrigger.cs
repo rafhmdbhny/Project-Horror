@@ -30,7 +30,7 @@ public class ExitEndingTrigger : MonoBehaviour
             // Cek apakah pemain sudah mengambil kunci dari LockerKeyManager
             if (LockerKeyManager.Instance != null && LockerKeyManager.Instance.hasKey)
             {
-                PlayCreditCutscene();
+                TryPlayEnding();
             }
             else
             {
@@ -39,8 +39,19 @@ public class ExitEndingTrigger : MonoBehaviour
         }
     }
 
-    private void PlayCreditCutscene()
+    public bool TryPlayEnding()
     {
+        if (isPlaying)
+        {
+            return false;
+        }
+
+        if (LockerKeyManager.Instance == null || !LockerKeyManager.Instance.hasKey)
+        {
+            Debug.Log("Ending tidak dapat dimulai karena kunci belum dimiliki pemain.", this);
+            return false;
+        }
+
         isPlaying = true;
 
         // 1. Matikan tembok barrier fisik jika masih aktif
@@ -64,6 +75,8 @@ public class ExitEndingTrigger : MonoBehaviour
             // If no credit video is assigned, return to the main menu immediately.
             LoadMainMenu();
         }
+
+        return true;
     }
 
     private void OnCreditVideoEnd(VideoPlayer vp)

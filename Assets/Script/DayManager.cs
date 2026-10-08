@@ -57,7 +57,6 @@ public class DayManager : MonoBehaviour
     {
         canSleep = false;
         isNight = false;
-        UpdateVideoClip(currentDay);
         UpdateDayState();
 
         // Kunci/tutup lorong keluar sejak awal permainan
@@ -89,17 +88,39 @@ public class DayManager : MonoBehaviour
         currentDay++;
         canSleep = false;
         UpdateDayState();
-        UpdateVideoClip(currentDay);
         Debug.Log($"--- SELAMAT DATANG DI DAY {currentDay} ---");
 
         ResetNotebooksAndQuiz();
+    }
+
+    public bool PlaySleepCutscene()
+    {
+        if (!canSleep)
+        {
+            Debug.Log("Cutscene tidur diabaikan karena pemain belum bisa tidur.");
+            return false;
+        }
+
+        if (sleepTrigger == null)
+        {
+            Debug.LogError("Sleep Trigger belum di-assign di DayManager.", this);
+            return false;
+        }
+
+        VideoClip videoClip = GetSleepVideoClip(currentDay);
+        if (videoClip == null)
+        {
+            Debug.LogError($"VideoClip tidur untuk Day {currentDay} belum di-assign di DayManager.", this);
+            return false;
+        }
+
+        return sleepTrigger.TryPlayVideoCutscene(videoClip);
     }
 
     private void EnterNight3Phase()
     {
         isNight = true;
         canSleep = false; // Matikan izin tidur
-        UpdateVideoClip(currentDay);
         Debug.Log("--- MEMASUKI DAY 3 (MALAM HARI) ---");
 
         // Ubah pencahayaan menjadi malam
@@ -173,17 +194,24 @@ public class DayManager : MonoBehaviour
         }
     }
 
-    private void UpdateVideoClip(int day)
+    private VideoClip GetSleepVideoClip(int day)
     {
-        if (sleepTrigger == null)
+        if (day == 1)
         {
-            return;
+            return videoDay1To2;
         }
 
-        if (day == 1) sleepTrigger.videoToPlay = videoDay1To2;
-        else if (day == 2) sleepTrigger.videoToPlay = videoDay2To3;
-        else if (day == 3) sleepTrigger.videoToPlay = videoDay3ToNight;
-        else sleepTrigger.videoToPlay = null;
+        if (day == 2)
+        {
+            return videoDay2To3;
+        }
+
+        if (day == 3)
+        {
+            return videoDay3ToNight;
+        }
+
+        return null;
     }
 
     private void OnDestroy()
