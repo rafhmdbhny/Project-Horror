@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.Video;
+using UnityEngine.Serialization;
 
 public class InteractVideoTrigger : MonoBehaviour
 {
@@ -8,7 +9,8 @@ public class InteractVideoTrigger : MonoBehaviour
     public VideoPlayer videoPlayer; 
 
     [Header("UI Prompt (Opsional)")]
-    public GameObject pressFPrompt; 
+    [FormerlySerializedAs("pressFPrompt")]
+    [SerializeField] private GameObject pressEPrompt;
 
     private bool isPlayerInRange = false;
     private bool isPlaying = false;
@@ -17,13 +19,13 @@ public class InteractVideoTrigger : MonoBehaviour
     private void Start()
     {
         if (videoPanelUI != null) videoPanelUI.SetActive(false);
-        if (pressFPrompt != null) pressFPrompt.SetActive(false);
+        if (pressEPrompt != null) pressEPrompt.SetActive(false);
     }
 
     private void Update()
     {
-        // Pemicu hanya aktif jika pemain menekan F, di area kasur, tidak sedang main video, dan canSleep == true
-        if (isPlayerInRange && !isPlaying && !isProcessing && Input.GetKeyDown(KeyCode.F))
+        // Pemicu hanya aktif jika pemain menekan E, di area kasur, tidak sedang main video, dan canSleep == true
+        if (isPlayerInRange && !isPlaying && !isProcessing && Input.GetKeyDown(KeyCode.E))
         {
             if (DayManager.Instance != null && DayManager.Instance.canSleep)
             {
@@ -66,7 +68,7 @@ public class InteractVideoTrigger : MonoBehaviour
         isPlaying = true;
         isProcessing = true;
 
-        if (pressFPrompt != null) pressFPrompt.SetActive(false);
+        if (pressEPrompt != null) pressEPrompt.SetActive(false);
 
         // WAJIB: Unsubscribe dulu listener lama agar tidak pernah menumpuk
         videoPlayer.loopPointReached -= OnVideoEnd;
@@ -106,9 +108,9 @@ public class InteractVideoTrigger : MonoBehaviour
         // 5. Buka kembali kunci pengaman setelah ganti hari selesai
         isProcessing = false;
 
-        if (isPlayerInRange && pressFPrompt != null)
+        if (isPlayerInRange && pressEPrompt != null)
         {
-            pressFPrompt.SetActive(DayManager.Instance != null && DayManager.Instance.canSleep);
+            pressEPrompt.SetActive(DayManager.Instance != null && DayManager.Instance.canSleep);
         }
     }
 
@@ -118,9 +120,9 @@ public class InteractVideoTrigger : MonoBehaviour
         {
             isPlayerInRange = true;
             bool allowedToSleep = DayManager.Instance != null && DayManager.Instance.canSleep;
-            if (pressFPrompt != null && !isPlaying && allowedToSleep)
+            if (pressEPrompt != null && !isPlaying && allowedToSleep)
             {
-                pressFPrompt.SetActive(true);
+                pressEPrompt.SetActive(true);
             }
         }
     }
@@ -130,9 +132,9 @@ public class InteractVideoTrigger : MonoBehaviour
         if (other.CompareTag("Player"))
         {
             isPlayerInRange = false;
-            if (pressFPrompt != null)
+            if (pressEPrompt != null)
             {
-                pressFPrompt.SetActive(false);
+                pressEPrompt.SetActive(false);
             }
         }
     }

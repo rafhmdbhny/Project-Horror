@@ -1,5 +1,4 @@
 using UnityEngine;
-using UnityEngine.Video;
 
 public class DayManager : MonoBehaviour
 {
@@ -25,10 +24,7 @@ public class DayManager : MonoBehaviour
     public QuizTrigger[] allNotebookTriggers; 
 
     [Header("Sleep Cutscene Videos")]
-    public InteractVideoTrigger sleepTrigger;
-    public VideoClip videoDay1To2;
-    public VideoClip videoDay2To3;
-    public VideoClip videoDay3ToNight;
+    [SerializeField] private SleepManager sleepManager;
 
     [Header("Night Phase Settings")]
     public GameObject globalLight; // Lampu utama (dimatikan saat malam)
@@ -101,20 +97,13 @@ public class DayManager : MonoBehaviour
             return false;
         }
 
-        if (sleepTrigger == null)
+        if (sleepManager == null)
         {
-            Debug.LogError("Sleep Trigger belum di-assign di DayManager.", this);
+            Debug.LogError("SleepManager belum di-assign di DayManager.", this);
             return false;
         }
 
-        VideoClip videoClip = GetSleepVideoClip(currentDay);
-        if (videoClip == null)
-        {
-            Debug.LogError($"VideoClip tidur untuk Day {currentDay} belum di-assign di DayManager.", this);
-            return false;
-        }
-
-        return sleepTrigger.TryPlayVideoCutscene(videoClip);
+        return sleepManager.TryPlaySleepVideos(currentDay);
     }
 
     private void EnterNight3Phase()
@@ -192,26 +181,6 @@ public class DayManager : MonoBehaviour
             cameraCiputra.gameObject.SetActive(false);
             ciputraObject.SetActive(false);
         }
-    }
-
-    private VideoClip GetSleepVideoClip(int day)
-    {
-        if (day == 1)
-        {
-            return videoDay1To2;
-        }
-
-        if (day == 2)
-        {
-            return videoDay2To3;
-        }
-
-        if (day == 3)
-        {
-            return videoDay3ToNight;
-        }
-
-        return null;
     }
 
     private void OnDestroy()

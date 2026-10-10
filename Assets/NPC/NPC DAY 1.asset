@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3b8b7d0529b2a0444b003e36407f6888, type: 3}
+  m_Name: NPC DAY 1
+  m_EditorClassIdentifier: Assembly-CSharp::NpcDialogue
+  npcName: Legendary cat
+  npcPortrait: {fileID: 7595986285605212588, guid: 3ecebeae702a2664ebf4716734cd5362, type: 3}
+  typingSpeed: 0.05
+  voiceSound: {fileID: 8300000, guid: afac939ffd0ecbd4ead096b3a611daa2, type: 3}
+  voicePitch: 1
+  lines:
+  - text: Hello, Araya. It's nice to meet you. I'll help you complete the tasks for
+      Days 1 through 3.
+    autoProgress: 1
+  - text: Sleep soundly tonight... because tomorrow, the school atmosphere won't
+      be this quiet anymore.
+    autoProgress: 1
+  - text: Someone is watching you from afar. Tomorrow, you will find out who it is.
+    autoProgress: 1

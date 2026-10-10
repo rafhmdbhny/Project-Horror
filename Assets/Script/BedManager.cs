@@ -18,11 +18,11 @@ public class BedManager : MonoBehaviour
             return;
         }
 
-        bool pressedF = Keyboard.current != null
-            ? Keyboard.current.fKey.wasPressedThisFrame
-            : Input.GetKeyDown(KeyCode.F);
+        bool pressedE = Keyboard.current != null
+            ? Keyboard.current.eKey.wasPressedThisFrame
+            : Input.GetKeyDown(KeyCode.E);
 
-        if (!pressedF)
+        if (!pressedE)
         {
             return;
         }
@@ -62,7 +62,7 @@ public class BedManager : MonoBehaviour
             return;
         }
 
-        // Sembunyikan prompt F hanya setelah cutscene berhasil dimulai.
+        // Sembunyikan prompt E hanya setelah cutscene berhasil dimulai.
         if (arayaBed != null && arayaBed.promptUI != null) arayaBed.promptUI.SetActive(false);
         if (ciputraBed != null && ciputraBed.promptUI != null) ciputraBed.promptUI.SetActive(false);
     }

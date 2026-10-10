@@ -89,11 +89,8 @@ public class EnemyAI : MonoBehaviour
 
     void OnCollisionEnter2D(Collision2D collision)
     {
-        // Memicu animasi memukul saat menyentuh Player
-        if (collision.gameObject.CompareTag("Player"))
+        if (isChasing && CharacterHealthSystem.TryDamage(collision.gameObject))
         {
-            Debug.Log("Player ketangkap!");
-
             if (anim != null)
             {
                 anim.SetTrigger("Attack");

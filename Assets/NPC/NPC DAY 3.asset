@@ -1,0 +1,33 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3b8b7d0529b2a0444b003e36407f6888, type: 3}
+  m_Name: NPC DAY 3
+  m_EditorClassIdentifier: Assembly-CSharp::NpcDialogue
+  npcName: Legendary cat
+  npcPortrait: {fileID: 7595986285605212588, guid: 3ecebeae702a2664ebf4716734cd5362, type: 3}
+  typingSpeed: 0.05
+  voiceSound: {fileID: 8300000, guid: afac939ffd0ecbd4ead096b3a611daa2, type: 3}
+  voicePitch: 1
+  lines:
+  - text: "Listen closely\u2014this is your last chance to get out of this school.
+      But tonight, the situation is going to be far more critical."
+    autoProgress: 1
+  - text: The exit key is hidden inside the corridor lockers. You two need to search
+      them one by one to find the right key.
+    autoProgress: 1
+  - text: Remember, Prof. Okta will be making full patrols through the corridors!
+      Ciputra, you need to be extra agile to dodge Prof. Okta so Araya has a chance
+      to find the key.
+    autoProgress: 1
+  - text: "By tonight, I won't be here to help anymore. Grab the key, run to the
+      bed\u2014both of you\u2014and put an end to all this!"
+    autoProgress: 1

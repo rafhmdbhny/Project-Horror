@@ -7,7 +7,7 @@ public class BedInteraction : MonoBehaviour
     public string targetTag = "Player";
 
     [Header("UI Prompt")]
-    public GameObject promptUI; // UI tombol F
+    public GameObject promptUI; // UI tombol E
 
     [HideInInspector] public bool isOccupied = false; // Status apakah kasur sedang ditiduri
 
