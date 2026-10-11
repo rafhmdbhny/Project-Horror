@@ -17,6 +17,19 @@ public class QuizTrigger : MonoBehaviour
         // Cek jika pemain berada di dekat notebook, notebook belum selesai, dan pemain menekan tombol 'E'
         if (isPlayerInRange && !isUsed && Input.GetKeyDown(KeyCode.E))
         {
+            if (DayManager.Instance != null && !DayManager.Instance.CanStartNotebook(this))
+            {
+                if (!DayManager.Instance.CanStartMissions)
+                {
+                    Debug.Log("Bicara dengan Legendary Cat dulu sebelum memulai misi fase ini.", this);
+                }
+                else
+                {
+                    Debug.Log("Selesaikan notebook di ruangan sebelumnya terlebih dahulu.", this);
+                }
+                return;
+            }
+
             if (quizManager != null)
             {
                 quizManager.ShowQuizForTrigger(this);
@@ -31,6 +44,7 @@ public class QuizTrigger : MonoBehaviour
         isPlayerInRange = false;
         if (col != null) col.enabled = false;
         gameObject.SetActive(false); // Sembunyikan notebook
+        if (DayManager.Instance != null) DayManager.Instance.RefreshRoomEntryBarriers();
     }
 
     // Dipanggil oleh DayManager saat masuk hari baru

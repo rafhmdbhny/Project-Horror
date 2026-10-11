@@ -12,17 +12,32 @@ public class ExitBarrier : MonoBehaviour
     public Collider2D solidCollider; // Tarik BoxCollider2D (yang non-trigger) ke sini
 
     private bool isPlayerInRange = false;
+    private DayManager dayManager;
 
     private void Start()
     {
+        dayManager = DayManager.Instance;
         if (pressEPrompt != null) pressEPrompt.SetActive(false);
     }
 
     private void Update()
     {
+        if (dayManager == null)
+        {
+            dayManager = DayManager.Instance;
+        }
+
+        UpdatePrompt();
+
         // Deteksi tombol E saat pemain berada di area trigger
         if (isPlayerInRange && Input.GetKeyDown(KeyCode.E))
         {
+            if (dayManager != null && !dayManager.CanStartMissions)
+            {
+                Debug.Log("Bicara dengan Legendary Cat dulu sebelum melanjutkan misi malam.", this);
+                return;
+            }
+
             if (LockerKeyManager.Instance != null && LockerKeyManager.Instance.hasKey)
             {
                 UnlockAndEscape();
@@ -63,7 +78,7 @@ public class ExitBarrier : MonoBehaviour
         if (other.CompareTag("Player"))
         {
             isPlayerInRange = true;
-            if (pressEPrompt != null) pressEPrompt.SetActive(true);
+            UpdatePrompt();
         }
     }
 
@@ -73,6 +88,21 @@ public class ExitBarrier : MonoBehaviour
         {
             isPlayerInRange = false;
             if (pressEPrompt != null) pressEPrompt.SetActive(false);
+        }
+    }
+
+    private void UpdatePrompt()
+    {
+        if (pressEPrompt == null)
+        {
+            return;
+        }
+
+        bool canShowPrompt = isPlayerInRange &&
+            (dayManager == null || dayManager.CanStartMissions);
+        if (pressEPrompt.activeSelf != canShowPrompt)
+        {
+            pressEPrompt.SetActive(canShowPrompt);
         }
     }
 }

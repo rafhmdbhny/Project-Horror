@@ -22,23 +22,6 @@ public class ExitEndingTrigger : MonoBehaviour
         if (videoPanelUI != null) videoPanelUI.SetActive(false);
     }
 
-    private void OnTriggerEnter2D(Collider2D other)
-    {
-        // Pemicu langsung aktif saat Player masuk ke BoxCollider2D
-        if (other.CompareTag("Player") && !isPlaying)
-        {
-            // Cek apakah pemain sudah mengambil kunci dari LockerKeyManager
-            if (LockerKeyManager.Instance != null && LockerKeyManager.Instance.hasKey)
-            {
-                TryPlayEnding();
-            }
-            else
-            {
-                Debug.Log("Pintu/Barrier masih terkunci! Cari kunci di loker terlebih dahulu.");
-            }
-        }
-    }
-
     public bool TryPlayEnding()
     {
         if (isPlaying)
@@ -49,6 +32,11 @@ public class ExitEndingTrigger : MonoBehaviour
         if (LockerKeyManager.Instance == null || !LockerKeyManager.Instance.hasKey)
         {
             Debug.Log("Ending tidak dapat dimulai karena kunci belum dimiliki pemain.", this);
+            return false;
+        }
+
+        if (!CharacterHealthSystem.TryBeginEnding())
+        {
             return false;
         }
 

@@ -4,11 +4,14 @@ using UnityEngine.UI;
 using UnityEngine.Video;
 using System;
 
+[ExecuteAlways]
 public class CharacterHealthSystem : MonoBehaviour
 {
     private const int ArayaStartingHealth = 1;
     private const int CiputraStartingHealth = 3;
     private const int HeartPixelSize = 24;
+    private const float HealthPanelWidth = 280f;
+    private const float HealthPanelHeight = 88f;
     private const float DamageCooldown = 0.75f;
 
     [Header("Character References")]
@@ -41,10 +44,18 @@ public class CharacterHealthSystem : MonoBehaviour
     private int arayaHealth = ArayaStartingHealth;
     private int ciputraHealth = CiputraStartingHealth;
     private bool isDefeated;
+    private bool isEndingStarted;
     private Sprite heartSprite;
+    private Sprite healthPanelSprite;
+    private bool editorPreviewCreated;
 
     private void Awake()
     {
+        if (!Application.isPlaying)
+        {
+            return;
+        }
+
         if (instance != null && instance != this)
         {
             Debug.LogError("Only one CharacterHealthSystem can be active at a time.", this);
@@ -55,8 +66,23 @@ public class CharacterHealthSystem : MonoBehaviour
         instance = this;
     }
 
+    private void OnEnable()
+    {
+        if (!Application.isPlaying)
+        {
+            CreateEditorPreview();
+        }
+    }
+
     private void Start()
     {
+        if (!Application.isPlaying)
+        {
+            return;
+        }
+
+        DestroyEditorPreview();
+
         if (arayaCharacter == null || ciputraCharacter == null || sleepManager == null)
         {
             Debug.LogError("CharacterHealthSystem: Assign Araya, Ciputra, dan SleepManager di Inspector.", this);
@@ -86,6 +112,16 @@ public class CharacterHealthSystem : MonoBehaviour
 
     private void Update()
     {
+        if (!Application.isPlaying)
+        {
+            if (!editorPreviewCreated)
+            {
+                CreateEditorPreview();
+            }
+
+            return;
+        }
+
         if (healthCanvas != null)
         {
             healthCanvas.enabled = !sleepManager.IsPlaying && !isDefeated;
@@ -107,9 +143,29 @@ public class CharacterHealthSystem : MonoBehaviour
         return instance.ApplyDamage(character);
     }
 
+    public static bool TryBeginEnding()
+    {
+        if (instance == null)
+        {
+            Debug.LogError("Ending tidak dapat dimulai karena CharacterHealthSystem belum aktif.");
+            return false;
+        }
+
+        instance.isEndingStarted = true;
+        foreach (EnemyAI enemy in instance.enemies)
+        {
+            if (enemy != null)
+            {
+                enemy.StopChase();
+            }
+        }
+
+        return true;
+    }
+
     private bool ApplyDamage(GameObject character)
     {
-        if (isDefeated)
+        if (isDefeated || isEndingStarted)
         {
             return false;
         }
@@ -176,9 +232,53 @@ public class CharacterHealthSystem : MonoBehaviour
         }
     }
 
-    private void CreateHealthHud()
+    private void OnDisable()
+    {
+        DestroyEditorPreview();
+    }
+
+    private void CreateEditorPreview()
+    {
+        if (Application.isPlaying || editorPreviewCreated || arayaCharacter == null || ciputraCharacter == null)
+        {
+            return;
+        }
+
+        heartSprite = CreateHeartSprite();
+        CreateHealthHud(true);
+        editorPreviewCreated = true;
+    }
+
+    private void DestroyEditorPreview()
+    {
+        if (!editorPreviewCreated)
+        {
+            return;
+        }
+
+        if (healthCanvas != null)
+        {
+            DestroyGeneratedObject(healthCanvas.gameObject);
+        }
+
+        healthCanvas = null;
+        arayaHearts = null;
+        ciputraHearts = null;
+        ciputraHealthGroup = null;
+        editorPreviewCreated = false;
+        DestroyHealthPanelSprite();
+        DestroyHeartSprite();
+    }
+
+    private void CreateHealthHud(bool editorPreview = false)
     {
         var canvasObject = new GameObject("Character Health Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        if (editorPreview)
+        {
+            canvasObject.hideFlags = HideFlags.DontSaveInEditor;
+        }
+
+        healthPanelSprite = CreateUiSprite();
         healthCanvas = canvasObject.GetComponent<Canvas>();
         healthCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
         healthCanvas.sortingOrder = 19;
@@ -187,43 +287,46 @@ public class CharacterHealthSystem : MonoBehaviour
         scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
         scaler.referenceResolution = new Vector2(1920f, 1080f);
 
-        arayaHearts = CreateHealthGroup(canvasObject.transform, "UI_Health_Araya", 0f, 0.5f, ArayaStartingHealth,
-            "ARAYA", arayaCharacter, arayaPortrait);
-        ciputraHearts = CreateHealthGroup(canvasObject.transform, "UI_Health_Ciputra", 0.5f, 1f, CiputraStartingHealth,
-            "CIPUTRA", ciputraCharacter, ciputraPortrait);
+        arayaHearts = CreateHealthGroup(canvasObject.transform, "UI_Health_Araya", ArayaStartingHealth,
+            "ARAYA", arayaCharacter, arayaPortrait, false, !editorPreview);
+        ciputraHearts = CreateHealthGroup(canvasObject.transform, "UI_Health_Ciputra", CiputraStartingHealth,
+            "CIPUTRA", ciputraCharacter, ciputraPortrait, true, !editorPreview);
         ciputraHealthGroup = ciputraHearts[0].transform.parent.gameObject;
     }
 
-    private Image[] CreateHealthGroup(Transform parent, string groupName, float minAnchorX, float maxAnchorX,
-        int heartCount, string characterName, GameObject character, Sprite portraitOverride)
+    private Image[] CreateHealthGroup(Transform parent, string groupName, int heartCount, string characterName,
+        GameObject character, Sprite portraitOverride, bool alignRight, bool logMissingPortrait)
     {
         var group = new GameObject(groupName, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Outline));
         group.transform.SetParent(parent, false);
         var rect = group.GetComponent<RectTransform>();
-        rect.anchorMin = new Vector2(minAnchorX, 1f);
-        rect.anchorMax = new Vector2(maxAnchorX, 1f);
-        rect.pivot = new Vector2(0f, 1f);
-        rect.anchoredPosition = new Vector2(20f, -20f);
-        rect.sizeDelta = new Vector2(340f, 112f);
+        float horizontalAnchor = alignRight ? 1f : 0f;
+        rect.anchorMin = new Vector2(horizontalAnchor, 1f);
+        rect.anchorMax = new Vector2(horizontalAnchor, 1f);
+        rect.pivot = new Vector2(horizontalAnchor, 1f);
+        rect.anchoredPosition = new Vector2(alignRight ? -20f : 20f, -20f);
+        rect.sizeDelta = new Vector2(HealthPanelWidth, HealthPanelHeight);
 
         Image background = group.GetComponent<Image>();
-        background.sprite = Resources.GetBuiltinResource<Sprite>("UI/Skin/UISprite.psd");
+        background.sprite = healthPanelSprite;
         background.type = Image.Type.Sliced;
-        background.color = new Color(0.12f, 0.08f, 0.1f, 0.94f);
+        background.color = new Color(0.1f, 0.08f, 0.11f, 0.96f);
         background.raycastTarget = false;
 
         Outline outline = group.GetComponent<Outline>();
-        outline.effectColor = new Color(0.58f, 0.36f, 0.4f, 0.95f);
-        outline.effectDistance = new Vector2(2f, 2f);
+        outline.effectColor = alignRight
+            ? new Color(1f, 0.62f, 0.24f, 0.95f)
+            : new Color(0.3f, 0.78f, 1f, 0.95f);
+        outline.effectDistance = new Vector2(1.5f, 1.5f);
 
         var portraitObject = new GameObject("Character Portrait", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
         portraitObject.transform.SetParent(group.transform, false);
         RectTransform portraitRect = portraitObject.GetComponent<RectTransform>();
-        portraitRect.anchorMin = new Vector2(0f, 1f);
-        portraitRect.anchorMax = new Vector2(0f, 1f);
-        portraitRect.pivot = new Vector2(0f, 1f);
-        portraitRect.anchoredPosition = new Vector2(12f, -12f);
-        portraitRect.sizeDelta = new Vector2(86f, 86f);
+        portraitRect.anchorMin = new Vector2(horizontalAnchor, 1f);
+        portraitRect.anchorMax = new Vector2(horizontalAnchor, 1f);
+        portraitRect.pivot = new Vector2(horizontalAnchor, 1f);
+        portraitRect.anchoredPosition = new Vector2(alignRight ? -12f : 12f, -12f);
+        portraitRect.sizeDelta = new Vector2(64f, 64f);
 
         SpriteRenderer characterRenderer = character.GetComponentInChildren<SpriteRenderer>(true);
         Image portraitImage = portraitObject.GetComponent<Image>();
@@ -231,13 +334,19 @@ public class CharacterHealthSystem : MonoBehaviour
             (characterRenderer != null ? characterRenderer.sprite : null);
         portraitImage.preserveAspect = true;
         portraitImage.raycastTarget = false;
-        if (portraitImage.sprite == null)
+        if (portraitImage.sprite == null && logMissingPortrait)
         {
             Debug.LogWarning($"CharacterHealthSystem: Portrait {characterName} belum tersedia; isi Portrait di Inspector.", this);
         }
 
-        CreateLabel(group.transform, $"{characterName} Label", characterName,
-            new Vector2(0f, 1f), new Vector2(112f, -14f), new Vector2(210f, 34f), 24);
+        Text characterLabel = CreateLabel(group.transform, $"{characterName} Label", characterName,
+            new Vector2(horizontalAnchor, 1f), new Vector2(alignRight ? -88f : 88f, -13f),
+            new Vector2(150f, 28f), 20);
+        characterLabel.rectTransform.pivot = new Vector2(alignRight ? 1f : 0f, 1f);
+        characterLabel.alignment = alignRight ? TextAnchor.MiddleRight : TextAnchor.MiddleLeft;
+        characterLabel.color = alignRight
+            ? new Color(1f, 0.8f, 0.48f, 1f)
+            : new Color(0.62f, 0.88f, 1f, 1f);
 
         var hearts = new Image[heartCount];
         for (int i = 0; i < heartCount; i++)
@@ -245,10 +354,11 @@ public class CharacterHealthSystem : MonoBehaviour
             var heartObject = new GameObject($"HP_{i + 1}", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
             heartObject.transform.SetParent(group.transform, false);
             var heartRect = heartObject.GetComponent<RectTransform>();
-            heartRect.anchorMin = new Vector2(0f, 1f);
-            heartRect.anchorMax = new Vector2(0f, 1f);
-            heartRect.pivot = new Vector2(0f, 1f);
-            heartRect.anchoredPosition = new Vector2(112f + i * (HeartPixelSize + 8f), -61f);
+            heartRect.anchorMin = new Vector2(horizontalAnchor, 1f);
+            heartRect.anchorMax = new Vector2(horizontalAnchor, 1f);
+            heartRect.pivot = new Vector2(horizontalAnchor, 1f);
+            float heartOffset = 88f + i * (HeartPixelSize + 6f);
+            heartRect.anchoredPosition = new Vector2(alignRight ? -heartOffset : heartOffset, -49f);
             heartRect.sizeDelta = new Vector2(HeartPixelSize + 4f, HeartPixelSize + 4f);
 
             var image = heartObject.GetComponent<Image>();
@@ -568,10 +678,66 @@ public class CharacterHealthSystem : MonoBehaviour
             instance = null;
         }
 
+        DestroyEditorPreview();
+        DestroyHealthPanelSprite();
+        DestroyHeartSprite();
+    }
+
+    private void DestroyHealthPanelSprite()
+    {
+        if (healthPanelSprite == null)
+        {
+            return;
+        }
+
+        DestroyGeneratedObject(healthPanelSprite.texture);
+        DestroyGeneratedObject(healthPanelSprite);
+        healthPanelSprite = null;
+    }
+
+    private static Sprite CreateUiSprite()
+    {
+        var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false)
+        {
+            name = "Character Health UI Sprite",
+            hideFlags = HideFlags.DontSave,
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        texture.SetPixels(new[] { Color.white, Color.white, Color.white, Color.white });
+        texture.Apply();
+
+        Sprite sprite = Sprite.Create(texture, new Rect(0f, 0f, 2f, 2f), new Vector2(0.5f, 0.5f), 100f,
+            0, SpriteMeshType.FullRect, new Vector4(1f, 1f, 1f, 1f));
+        sprite.name = "Character Health UI Sprite";
+        sprite.hideFlags = HideFlags.DontSave;
+        return sprite;
+    }
+
+    private void DestroyHeartSprite()
+    {
         if (heartSprite != null)
         {
-            Destroy(heartSprite.texture);
-            Destroy(heartSprite);
+            DestroyGeneratedObject(heartSprite.texture);
+            DestroyGeneratedObject(heartSprite);
+            heartSprite = null;
+        }
+    }
+
+    private static void DestroyGeneratedObject(UnityEngine.Object generatedObject)
+    {
+        if (generatedObject == null)
+        {
+            return;
+        }
+
+        if (Application.isPlaying)
+        {
+            Destroy(generatedObject);
+        }
+        else
+        {
+            DestroyImmediate(generatedObject);
         }
     }
 }

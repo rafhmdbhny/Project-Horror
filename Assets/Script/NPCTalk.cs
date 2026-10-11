@@ -29,10 +29,24 @@ public class NPCTalk : MonoBehaviour
     private bool isDialogueActive = false;
     private bool isPlayerInRange = false;
     private bool isTyping = false;
+    private bool dialogueCompleted;
     private Coroutine typingCoroutine;
+    private GameplayHud gameplayHud;
+    private Canvas dialogueCanvas;
 
     private void Start()
     {
+        gameplayHud = FindFirstObjectByType<GameplayHud>();
+        if (dialoguePanel != null)
+        {
+            dialogueCanvas = dialoguePanel.GetComponentInParent<Canvas>();
+            if (dialogueCanvas != null)
+            {
+                dialogueCanvas.overrideSorting = true;
+                dialogueCanvas.sortingOrder = 100;
+            }
+        }
+
         if (dialoguePanel != null) dialoguePanel.SetActive(false);
         if (promptE != null) promptE.SetActive(false);
         if (closeButton != null) closeButton.SetActive(false);
@@ -84,8 +98,14 @@ public class NPCTalk : MonoBehaviour
 
         isDialogueActive = true;
         currentLineIndex = 0;
+        dialogueCompleted = false;
 
         dialoguePanel.SetActive(true);
+        if (gameplayHud != null)
+        {
+            gameplayHud.SetDialogueOpen(true);
+        }
+
         if (promptE != null) promptE.SetActive(false);
 
         if (nameText != null) nameText.text = currentDialogue.npcName;
@@ -170,6 +190,7 @@ public class NPCTalk : MonoBehaviour
     {
         if (currentLineIndex == dialogue.lines.Length - 1)
         {
+            dialogueCompleted = true;
             // Baris terakhir: Next hilang, X muncul
             if (closeButton != null) closeButton.SetActive(true);
             if (nextButton != null) nextButton.SetActive(false);
@@ -183,16 +204,27 @@ public class NPCTalk : MonoBehaviour
 
     public void EndDialogue()
     {
+        bool completed = dialogueCompleted;
         if (typingCoroutine != null) StopCoroutine(typingCoroutine);
 
         isDialogueActive = false;
         isTyping = false;
         currentLineIndex = 0;
+        dialogueCompleted = false;
 
         if (dialoguePanel != null) dialoguePanel.SetActive(false);
         if (closeButton != null) closeButton.SetActive(false); 
         if (nextButton != null) nextButton.SetActive(false); 
         if (promptE != null && isPlayerInRange) promptE.SetActive(true);
+        if (gameplayHud != null)
+        {
+            gameplayHud.SetDialogueOpen(false);
+        }
+
+        if (completed && dayManager != null)
+        {
+            dayManager.MarkLegendaryCatTalkedTo();
+        }
     }
 
     private void OnTriggerEnter2D(Collider2D other)
@@ -210,6 +242,14 @@ public class NPCTalk : MonoBehaviour
         {
             isPlayerInRange = false;
             EndDialogue();
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (gameplayHud != null)
+        {
+            gameplayHud.SetDialogueOpen(false);
         }
     }
 }

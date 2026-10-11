@@ -8,6 +8,8 @@ public class DayManager : MonoBehaviour
     public int currentDay = 1;
     public bool isNight = false;
     public bool canSleep = false;
+    private bool hasTalkedToLegendaryCat;
+    private Transform introSafeRoom;
 
     [Header("Split Screen by Day")]
     [SerializeField] private Camera cameraAraya;
@@ -37,6 +39,17 @@ public class DayManager : MonoBehaviour
     [Header("Exit Path Barrier")]
     public GameObject exitBarrier;  // Objek penghalang gaib lorong keluar
 
+    [Header("Day 2 Room Entry Barriers")]
+    [SerializeField] private Vector2 room2GateOffsetFromNotebook = new Vector2(4f, 0f);
+    [SerializeField] private Vector2 room3GateOffsetFromNotebook = new Vector2(-4f, 0f);
+    [SerializeField] private Vector2 roomGateSize = new Vector2(0.6f, 5f);
+
+    [Header("Day 2 Teacher Patrol")]
+    [SerializeField] private Vector2 teacherPatrolStartPosition = Vector2.zero;
+
+    private BoxCollider2D room2EntryBarrier;
+    private BoxCollider2D room3EntryBarrier;
+
     private void Awake()
     {
         if (Instance != null && Instance != this)
@@ -47,13 +60,31 @@ public class DayManager : MonoBehaviour
         }
 
         Instance = this;
+        GameObject safeRoomObject = GameObject.Find("Light Safe Room");
+        if (safeRoomObject == null)
+        {
+            Debug.LogError("DayManager: GameObject 'Light Safe Room' tidak ditemukan; batas safe room untuk intro tidak tersedia.", this);
+        }
+        else
+        {
+            introSafeRoom = safeRoomObject.transform;
+        }
+
+        CreateRoomEntryBarriers();
     }
 
     private void Start()
     {
         canSleep = false;
         isNight = false;
+        hasTalkedToLegendaryCat = false;
         UpdateDayState();
+        if (enemy != null)
+        {
+            enemy.StopChase();
+            if (ciputraObject != null) enemy.SetCiputraTarget(ciputraObject.transform);
+        }
+        UpdateRoomEntryBarriers();
 
         // Kunci/tutup lorong keluar sejak awal permainan
         if (exitBarrier != null)
@@ -81,12 +112,15 @@ public class DayManager : MonoBehaviour
         }
 
         // UNTUK DAY 1 & DAY 2: Lanjut ke hari berikutnya
+        if (enemy != null) enemy.StopChase();
         currentDay++;
         canSleep = false;
+        hasTalkedToLegendaryCat = false;
         UpdateDayState();
         Debug.Log($"--- SELAMAT DATANG DI DAY {currentDay} ---");
 
         ResetNotebooksAndQuiz();
+        UpdateRoomEntryBarriers();
     }
 
     public bool PlaySleepCutscene()
@@ -110,6 +144,7 @@ public class DayManager : MonoBehaviour
     {
         isNight = true;
         canSleep = false; // Matikan izin tidur
+        hasTalkedToLegendaryCat = false;
         Debug.Log("--- MEMASUKI DAY 3 (MALAM HARI) ---");
 
         // Ubah pencahayaan menjadi malam
@@ -160,6 +195,8 @@ public class DayManager : MonoBehaviour
                 }
             }
         }
+
+        UpdateRoomEntryBarriers();
     }
 
     public void UpdateDayState()
@@ -193,4 +230,119 @@ public class DayManager : MonoBehaviour
 
     public bool GetCanSleep() => canSleep;
     public void SetCanSleep(bool value) => canSleep = value;
+
+    public bool CanStartMissions => hasTalkedToLegendaryCat;
+    public bool IntroRoomLockActive => currentDay <= 3 && !hasTalkedToLegendaryCat;
+
+    public void MarkLegendaryCatTalkedTo()
+    {
+        if (!hasTalkedToLegendaryCat)
+        {
+            hasTalkedToLegendaryCat = true;
+            Debug.Log("Legendary Cat sudah diajak bicara. Misi terbuka dan Araya bisa keluar dari safe room.", this);
+        }
+    }
+
+    public void OnCiputraInteracted()
+    {
+        if (currentDay != 2 || isNight)
+        {
+            return;
+        }
+
+        if (enemy == null)
+        {
+            Debug.LogError("DayManager tidak memiliki referensi Enemy untuk memulai patroli Day 2.", this);
+            return;
+        }
+
+        if (ciputraObject == null)
+        {
+            Debug.LogError("DayManager tidak memiliki referensi GameObject Ciputra untuk AI guru.", this);
+            return;
+        }
+
+        enemy.SetCiputraTarget(ciputraObject.transform);
+        enemy.gameObject.SetActive(true);
+        enemy.StartPatrol(teacherPatrolStartPosition);
+        Debug.Log($"Guru muncul dan mulai patroli Day 2 di {teacherPatrolStartPosition}.", enemy);
+    }
+
+    public bool CanStartNotebook(QuizTrigger trigger)
+    {
+        if (!CanStartMissions) return false;
+        if (currentDay != 2 || allNotebookTriggers == null) return true;
+
+        int triggerIndex = System.Array.IndexOf(allNotebookTriggers, trigger);
+        if (triggerIndex < 0)
+        {
+            Debug.LogWarning("Notebook ini belum terdaftar di allNotebookTriggers.", trigger);
+            return false;
+        }
+
+        for (int i = 0; i < triggerIndex; i++)
+        {
+            if (allNotebookTriggers[i] != null && allNotebookTriggers[i].gameObject.activeInHierarchy)
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    public void RefreshRoomEntryBarriers()
+    {
+        UpdateRoomEntryBarriers();
+    }
+
+    private void CreateRoomEntryBarriers()
+    {
+        if (allNotebookTriggers == null || allNotebookTriggers.Length < 3 ||
+            allNotebookTriggers[1] == null || allNotebookTriggers[2] == null)
+        {
+            Debug.LogError("DayManager membutuhkan tiga referensi notebook untuk membuat penghalang Ruang 2 dan 3.", this);
+            return;
+        }
+
+        room2EntryBarrier = CreateRoomEntryBarrier("Room2EntryGate",
+            allNotebookTriggers[1].transform.position + (Vector3)room2GateOffsetFromNotebook);
+        room3EntryBarrier = CreateRoomEntryBarrier("Room3EntryGate",
+            allNotebookTriggers[2].transform.position + (Vector3)room3GateOffsetFromNotebook);
+    }
+
+    private BoxCollider2D CreateRoomEntryBarrier(string barrierName, Vector3 position)
+    {
+        GameObject barrier = new GameObject(barrierName);
+        barrier.transform.position = position;
+        BoxCollider2D collider = barrier.AddComponent<BoxCollider2D>();
+        collider.size = roomGateSize;
+        return collider;
+    }
+
+    private void UpdateRoomEntryBarriers()
+    {
+        bool room1Incomplete = currentDay == 2 &&
+            allNotebookTriggers != null &&
+            allNotebookTriggers.Length > 0 &&
+            allNotebookTriggers[0] != null &&
+            allNotebookTriggers[0].gameObject.activeInHierarchy;
+
+        if (room2EntryBarrier != null) room2EntryBarrier.enabled = room1Incomplete;
+        if (room3EntryBarrier != null) room3EntryBarrier.enabled = room1Incomplete;
+    }
+
+    public bool TryGetIntroSafeRoomBounds(out Bounds bounds)
+    {
+        bounds = default;
+        if (introSafeRoom == null)
+        {
+            return false;
+        }
+
+        Vector3 scale = introSafeRoom.lossyScale;
+        bounds = new Bounds(introSafeRoom.position,
+            new Vector3(Mathf.Abs(scale.x) * 2f, Mathf.Abs(scale.y) * 2f, 0f));
+        return true;
+    }
 }

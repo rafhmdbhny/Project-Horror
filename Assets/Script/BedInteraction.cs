@@ -11,12 +11,25 @@ public class BedInteraction : MonoBehaviour
 
     [HideInInspector] public bool isOccupied = false; // Status apakah kasur sedang ditiduri
 
+    private DayManager dayManager;
+
+    private void Start()
+    {
+        dayManager = DayManager.Instance;
+        UpdatePrompt();
+    }
+
+    private void Update()
+    {
+        UpdatePrompt();
+    }
+
     private void OnTriggerEnter2D(Collider2D other)
     {
         if (other.CompareTag(targetTag))
         {
             isOccupied = true;
-            if (promptUI != null) promptUI.SetActive(true);
+            UpdatePrompt();
         }
     }
 
@@ -25,7 +38,26 @@ public class BedInteraction : MonoBehaviour
         if (other.CompareTag(targetTag))
         {
             isOccupied = false;
-            if (promptUI != null) promptUI.SetActive(false);
+            UpdatePrompt();
+        }
+    }
+
+    private void UpdatePrompt()
+    {
+        if (promptUI == null)
+        {
+            return;
+        }
+
+        if (dayManager == null)
+        {
+            dayManager = DayManager.Instance;
+        }
+
+        bool canShowPrompt = isOccupied && dayManager != null && dayManager.GetCanSleep();
+        if (promptUI.activeSelf != canShowPrompt)
+        {
+            promptUI.SetActive(canShowPrompt);
         }
     }
 }

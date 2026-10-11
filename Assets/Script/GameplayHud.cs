@@ -1,6 +1,8 @@
 using UnityEngine;
 using UnityEngine.UI;
+using TMPro;
 
+[ExecuteAlways]
 public class GameplayHud : MonoBehaviour
 {
     private const int MapTextureWidth = 704;
@@ -16,15 +18,18 @@ public class GameplayHud : MonoBehaviour
     private Canvas hudCanvas;
     private Camera mapCamera;
     private RenderTexture mapTexture;
+    private Sprite uiSprite;
     private RectTransform mapViewport;
     private RectTransform arayaMarker;
     private RectTransform ciputraMarker;
     private MapRoomMarker[] roomMarkers;
-    private Text[] questTexts;
+    private TextMeshProUGUI[] questTexts;
     private bool[] roomCompletionStates;
     private bool[] roomCompletionInitialized;
     private Bounds mapBounds;
     private bool hasMapBounds;
+    private bool editorPreviewCreated;
+    private bool dialogueOpen;
 
     private sealed class MapRoomMarker
     {
@@ -32,8 +37,23 @@ public class GameplayHud : MonoBehaviour
         public RectTransform marker;
     }
 
+    private void OnEnable()
+    {
+        if (!Application.isPlaying)
+        {
+            CreateEditorPreview();
+        }
+    }
+
     private void Start()
     {
+        if (!Application.isPlaying)
+        {
+            return;
+        }
+
+        DestroyEditorPreview();
+
         if (dayManager == null || mathQuizManager == null || sleepManager == null ||
             araya == null || ciputra == null)
         {
@@ -49,13 +69,42 @@ public class GameplayHud : MonoBehaviour
 
     private void Update()
     {
+        if (!Application.isPlaying)
+        {
+            if (!editorPreviewCreated)
+            {
+                CreateEditorPreview();
+            }
+
+            if (editorPreviewCreated && mapCamera != null && hasMapBounds)
+            {
+                UpdateMarker(arayaMarker, araya.position, araya.gameObject.activeInHierarchy);
+                UpdateMarker(ciputraMarker, ciputra.position, ciputra.gameObject.activeInHierarchy);
+                UpdateRoomMarkers();
+                mapCamera.Render();
+            }
+
+            if (editorPreviewCreated)
+            {
+                UpdateQuestObjectives();
+            }
+
+            return;
+        }
+
         if (hudCanvas == null)
         {
             return;
         }
 
-        hudCanvas.enabled = !sleepManager.IsPlaying;
-        if (!hudCanvas.enabled || !hasMapBounds)
+        hudCanvas.enabled = !sleepManager.IsPlaying && !dialogueOpen;
+        if (!hudCanvas.enabled)
+        {
+            return;
+        }
+
+        UpdateQuestObjectives();
+        if (!hasMapBounds)
         {
             return;
         }
@@ -65,9 +114,89 @@ public class GameplayHud : MonoBehaviour
         UpdateRoomMarkers();
     }
 
-    private void CreateCanvas()
+    public void SetDialogueOpen(bool isOpen)
+    {
+        dialogueOpen = isOpen;
+        if (hudCanvas != null && Application.isPlaying)
+        {
+            hudCanvas.enabled = !dialogueOpen && (sleepManager == null || !sleepManager.IsPlaying);
+        }
+    }
+
+    private void OnDisable()
+    {
+        if (!Application.isPlaying)
+        {
+            DestroyEditorPreview();
+        }
+    }
+
+    private void CreateEditorPreview()
+    {
+        if (Application.isPlaying || editorPreviewCreated ||
+            dayManager == null || araya == null || ciputra == null)
+        {
+            return;
+        }
+
+        CreateCanvas(true);
+        CreateMap(true);
+        CreateQuestPanel();
+        editorPreviewCreated = true;
+    }
+
+    private void DestroyEditorPreview()
+    {
+        if (!editorPreviewCreated && hudCanvas == null && mapCamera == null && mapTexture == null)
+        {
+            return;
+        }
+
+        if (hudCanvas != null)
+        {
+            DestroyGeneratedObject(hudCanvas.gameObject);
+        }
+
+        if (mapCamera != null)
+        {
+            DestroyGeneratedObject(mapCamera.gameObject);
+        }
+
+        if (mapTexture != null)
+        {
+            mapTexture.Release();
+            DestroyGeneratedObject(mapTexture);
+        }
+
+        if (uiSprite != null)
+        {
+            DestroyGeneratedObject(uiSprite.texture);
+            DestroyGeneratedObject(uiSprite);
+        }
+
+        hudCanvas = null;
+        mapCamera = null;
+        mapTexture = null;
+        uiSprite = null;
+        mapViewport = null;
+        arayaMarker = null;
+        ciputraMarker = null;
+        roomMarkers = null;
+        questTexts = null;
+        roomCompletionStates = null;
+        roomCompletionInitialized = null;
+        hasMapBounds = false;
+        editorPreviewCreated = false;
+    }
+
+    private void CreateCanvas(bool editorPreview = false)
     {
         var canvasObject = new GameObject("Gameplay HUD Canvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
+        if (editorPreview)
+        {
+            canvasObject.hideFlags = HideFlags.DontSaveInEditor;
+        }
+
         hudCanvas = canvasObject.GetComponent<Canvas>();
         hudCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
         hudCanvas.sortingOrder = 20;
@@ -77,7 +206,7 @@ public class GameplayHud : MonoBehaviour
         scaler.referenceResolution = new Vector2(1920f, 1080f);
     }
 
-    private void CreateMap()
+    private void CreateMap(bool editorPreview = false)
     {
         GameObject mapPanel = CreatePanel("School Map Panel", hudCanvas.transform, new Color(0.12f, 0.08f, 0.1f, 0.94f));
         RectTransform panelRect = mapPanel.GetComponent<RectTransform>();
@@ -103,7 +232,7 @@ public class GameplayHud : MonoBehaviour
         mapTexture.Create();
         rawImage.texture = mapTexture;
 
-        CreateMapCamera((float)MapTextureWidth / MapTextureHeight);
+        CreateMapCamera((float)MapTextureWidth / MapTextureHeight, editorPreview);
         arayaMarker = CreateMapMarker("Araya Marker", "A", new Color(0.3f, 0.85f, 1f, 1f));
         ciputraMarker = CreateMapMarker("Ciputra Marker", "C", new Color(1f, 0.72f, 0.24f, 1f));
         CreateLabel(mapPanel.transform, "Map Legend", "A: ARAYA   C: CIPUTRA   1-3: RUANG KUIS", 12, TextAnchor.MiddleLeft,
@@ -129,21 +258,31 @@ public class GameplayHud : MonoBehaviour
         hasMapBounds = TryGetWorldBounds(out mapBounds);
         if (!hasMapBounds)
         {
-            Debug.LogError("GameplayHud: Tidak menemukan renderer dunia untuk membentuk peta sekolah.", this);
+            if (!editorPreview)
+            {
+                Debug.LogError("GameplayHud: Tidak menemukan renderer dunia untuk membentuk peta sekolah.", this);
+            }
+
             return;
         }
 
         FitMapCamera();
     }
 
-    private void CreateMapCamera(float mapAspect)
+    private void CreateMapCamera(float mapAspect, bool editorPreview)
     {
         GameObject cameraObject = new GameObject("School Map Camera", typeof(Camera));
+        if (editorPreview)
+        {
+            cameraObject.hideFlags = HideFlags.DontSaveInEditor;
+        }
+
         mapCamera = cameraObject.GetComponent<Camera>();
         mapCamera.orthographic = true;
         mapCamera.clearFlags = CameraClearFlags.SolidColor;
         mapCamera.backgroundColor = new Color(0.07f, 0.08f, 0.1f, 1f);
         mapCamera.targetTexture = mapTexture;
+        mapCamera.enabled = !editorPreview;
         mapCamera.aspect = mapAspect > 0f ? mapAspect : (float)MapTextureWidth / MapTextureHeight;
 
         int uiLayer = LayerMask.NameToLayer("UI");
@@ -185,20 +324,93 @@ public class GameplayHud : MonoBehaviour
     {
         GameObject questPanel = CreatePanel("Math Quiz Quest Panel", hudCanvas.transform, new Color(0.12f, 0.08f, 0.1f, 0.94f));
         RectTransform panelRect = questPanel.GetComponent<RectTransform>();
-        SetBottomLeft(panelRect, new Vector2(500f, 215f), new Vector2(20f, 20f));
+        SetBottomLeft(panelRect, new Vector2(540f, 240f), new Vector2(20f, 20f));
 
-        CreateLabel(questPanel.transform, "Quest Title", "QUEST - MATH QUIZ", 25, TextAnchor.MiddleLeft,
-            new Vector2(0f, 1f), new Vector2(16f, -10f), new Vector2(460f, 42f));
+        CreateQuestLabel(questPanel.transform, "Quest Title", "QUEST LOG", 30,
+            new Vector2(18f, -12f), new Vector2(500f, 42f));
 
         QuizTrigger[] triggers = dayManager.allNotebookTriggers;
-        questTexts = new Text[triggers == null ? 0 : triggers.Length];
+        questTexts = new TextMeshProUGUI[triggers == null ? 0 : triggers.Length];
         roomCompletionStates = new bool[questTexts.Length];
         roomCompletionInitialized = new bool[questTexts.Length];
         for (int i = 0; i < questTexts.Length; i++)
         {
-            questTexts[i] = CreateLabel(questPanel.transform, $"Room {i + 1} Quest",
-                $"[ ] Complete Math Quiz at Room {i + 1}", 18, TextAnchor.MiddleLeft,
-                new Vector2(0f, 1f), new Vector2(18f, -64f - i * 40f), new Vector2(460f, 34f));
+            questTexts[i] = CreateQuestLabel(questPanel.transform, $"Room {i + 1} Quest",
+                string.Empty, 27, new Vector2(22f, -66f - i * 48f), new Vector2(496f, 40f));
+
+            Shadow shadow = questTexts[i].gameObject.AddComponent<Shadow>();
+            shadow.effectColor = new Color(0f, 0f, 0f, 0.8f);
+            shadow.effectDistance = new Vector2(1f, -1f);
+        }
+
+        UpdateQuestObjectives();
+    }
+
+    private static TextMeshProUGUI CreateQuestLabel(Transform parent, string objectName, string value,
+        float fontSize, Vector2 position, Vector2 size)
+    {
+        var textObject = new GameObject(objectName, typeof(RectTransform), typeof(CanvasRenderer), typeof(TextMeshProUGUI));
+        textObject.transform.SetParent(parent, false);
+
+        RectTransform rect = textObject.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(0f, 1f);
+        rect.anchorMax = new Vector2(0f, 1f);
+        rect.pivot = new Vector2(0f, 1f);
+        rect.anchoredPosition = position;
+        rect.sizeDelta = size;
+
+        TextMeshProUGUI text = textObject.GetComponent<TextMeshProUGUI>();
+        text.font = Resources.Load<TMP_FontAsset>("Fonts & Materials/LiberationSans SDF");
+        if (text.font == null)
+        {
+            Debug.LogError("GameplayHud: TMP font 'LiberationSans SDF' tidak ditemukan di Resources.", textObject);
+        }
+
+        text.text = value;
+        text.fontSize = fontSize;
+        text.fontStyle = FontStyles.Bold;
+        text.alignment = TextAlignmentOptions.MidlineLeft;
+        text.color = Color.white;
+        text.enableWordWrapping = false;
+        text.raycastTarget = false;
+        return text;
+    }
+
+    private void UpdateQuestObjectives()
+    {
+        if (questTexts == null)
+        {
+            return;
+        }
+
+        bool questOneCompleted = dayManager != null && dayManager.CanStartMissions;
+        QuizTrigger[] triggers = dayManager != null ? dayManager.allNotebookTriggers : null;
+        for (int i = 0; i < questTexts.Length; i++)
+        {
+            if (questTexts[i] == null)
+            {
+                continue;
+            }
+
+            if (!questOneCompleted)
+            {
+                questTexts[i].text = i == 0
+                    ? "01  Talk with Legendary Cat first"
+                    : $"0{i + 1}  Locked - finish Quest 1 first";
+                questTexts[i].color = i == 0
+                    ? new Color(1f, 0.86f, 0.58f, 1f)
+                    : new Color(0.62f, 0.6f, 0.62f, 1f);
+                continue;
+            }
+
+            bool completed = triggers != null && i < triggers.Length &&
+                triggers[i] != null && !triggers[i].gameObject.activeSelf;
+            questTexts[i].text = completed
+                ? $"0{i + 1}  DONE - Math Quiz at Room {i + 1}"
+                : $"0{i + 1}  Complete Math Quiz at Room {i + 1}";
+            questTexts[i].color = completed
+                ? new Color(0.5f, 1f, 0.65f, 1f)
+                : Color.white;
         }
     }
 
@@ -225,13 +437,6 @@ public class GameplayHud : MonoBehaviour
 
                 Image image = room.marker.GetComponent<Image>();
                 image.color = completed ? new Color(0.25f, 0.85f, 0.45f, 1f) : new Color(1f, 0.35f, 0.3f, 1f);
-                if (i < questTexts.Length && questTexts[i] != null)
-                {
-                    questTexts[i].text = completed
-                        ? $"[DONE] Complete Math Quiz at Room {i + 1}"
-                        : $"[ ] Complete Math Quiz at Room {i + 1}";
-                    questTexts[i].color = completed ? new Color(0.5f, 1f, 0.65f, 1f) : Color.white;
-                }
             }
 
             UpdateMarker(room.marker, room.trigger.transform.position, room.trigger.gameObject.scene.IsValid());
@@ -276,6 +481,11 @@ public class GameplayHud : MonoBehaviour
         foreach (Renderer renderer in renderers)
         {
             if (renderer == null || renderer.gameObject.layer == LayerMask.NameToLayer("UI"))
+            {
+                continue;
+            }
+
+            if (renderer.GetComponentInParent<Canvas>() != null)
             {
                 continue;
             }
@@ -352,22 +562,49 @@ public class GameplayHud : MonoBehaviour
         rect.sizeDelta = size;
     }
 
-    private static Sprite GetUiSprite()
+    private Sprite GetUiSprite()
     {
-        return Resources.GetBuiltinResource<Sprite>("UI/Skin/UISprite.psd");
+        if (uiSprite != null)
+        {
+            return uiSprite;
+        }
+
+        var texture = new Texture2D(2, 2, TextureFormat.RGBA32, false)
+        {
+            name = "Gameplay HUD UI Sprite",
+            hideFlags = HideFlags.DontSave,
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp
+        };
+        texture.SetPixels(new[] { Color.white, Color.white, Color.white, Color.white });
+        texture.Apply();
+
+        uiSprite = Sprite.Create(texture, new Rect(0f, 0f, 2f, 2f), new Vector2(0.5f, 0.5f), 100f,
+            0, SpriteMeshType.FullRect, new Vector4(1f, 1f, 1f, 1f));
+        uiSprite.name = "Gameplay HUD UI Sprite";
+        uiSprite.hideFlags = HideFlags.DontSave;
+        return uiSprite;
     }
 
     private void OnDestroy()
     {
-        if (mapTexture != null)
+        DestroyEditorPreview();
+    }
+
+    private static void DestroyGeneratedObject(Object generatedObject)
+    {
+        if (generatedObject == null)
         {
-            mapTexture.Release();
-            Destroy(mapTexture);
+            return;
         }
 
-        if (mapCamera != null)
+        if (Application.isPlaying)
         {
-            Destroy(mapCamera.gameObject);
+            Destroy(generatedObject);
+        }
+        else
+        {
+            DestroyImmediate(generatedObject);
         }
     }
 }

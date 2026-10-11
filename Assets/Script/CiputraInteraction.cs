@@ -55,6 +55,11 @@ public class CiputraInteraction : MonoBehaviour
 
         // Sembunyikan icon tombol F setelah interaksi
         if (promptF != null) promptF.SetActive(false);
+
+        if (DayManager.Instance != null)
+        {
+            DayManager.Instance.OnCiputraInteracted();
+        }
     }
 
     private void OnTriggerEnter2D(Collider2D other)

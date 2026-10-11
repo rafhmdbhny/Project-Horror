@@ -7,6 +7,8 @@ public class PlayerMovement : MonoBehaviour
     private Rigidbody2D rb;
     private Vector2 moveInput;
     private Animator animator;
+    private Collider2D playerCollider;
+    private bool hasEnteredIntroSafeRoom;
 
     [Header("Audio Settings")]
     public AudioSource footstepAudio;
@@ -17,6 +19,7 @@ public class PlayerMovement : MonoBehaviour
     {
         rb = GetComponent<Rigidbody2D>();
         animator = GetComponent<Animator>();
+        playerCollider = GetComponent<Collider2D>();
     }
 
     void Update()
@@ -51,6 +54,36 @@ public class PlayerMovement : MonoBehaviour
 
     void FixedUpdate()
     {
+        DayManager dayManager = DayManager.Instance;
+        if (dayManager != null && dayManager.IntroRoomLockActive &&
+            dayManager.TryGetIntroSafeRoomBounds(out Bounds safeRoomBounds))
+        {
+            if (!hasEnteredIntroSafeRoom && safeRoomBounds.Contains(rb.position))
+            {
+                hasEnteredIntroSafeRoom = true;
+            }
+
+            if (hasEnteredIntroSafeRoom)
+            {
+                Vector2 desiredPosition = rb.position + moveInput * moveSpeed * Time.fixedDeltaTime;
+                Vector2 colliderExtents = playerCollider != null
+                    ? (Vector2)playerCollider.bounds.extents
+                    : Vector2.zero;
+                Vector2 minPosition = (Vector2)safeRoomBounds.min + colliderExtents;
+                Vector2 maxPosition = (Vector2)safeRoomBounds.max - colliderExtents;
+                Vector2 lockedPosition = new Vector2(
+                    Mathf.Clamp(desiredPosition.x, minPosition.x, maxPosition.x),
+                    Mathf.Clamp(desiredPosition.y, minPosition.y, maxPosition.y));
+
+                if (lockedPosition != desiredPosition)
+                {
+                    rb.MovePosition(lockedPosition);
+                    rb.linearVelocity = Vector2.zero;
+                    return;
+                }
+            }
+        }
+
         // Pergerakan Rigidbody2D lebih stabil diproses di FixedUpdate
         rb.linearVelocity = moveInput * moveSpeed;
     }
