@@ -1,3 +1,4 @@
+using System.Collections;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -9,6 +10,9 @@ public class PlayerMovement : MonoBehaviour
     private Animator animator;
     private Collider2D playerCollider;
     private bool hasEnteredIntroSafeRoom;
+    private bool isShowingKey;
+    private bool hasPlayedKeyPickupAnimation;
+    private Coroutine keyPickupCoroutine;
 
     [Header("Audio Settings")]
     public AudioSource footstepAudio;
@@ -24,6 +28,14 @@ public class PlayerMovement : MonoBehaviour
 
     void Update()
     {
+        if (isShowingKey)
+        {
+            animator.SetFloat("Speed", 0f);
+            animator.SetFloat("MoveX", 0f);
+            animator.SetFloat("MoveY", 1f);
+            return;
+        }
+
         // Kirim kecepatan gerak ke Animator
         animator.SetFloat("Speed", moveInput.magnitude);
 
@@ -54,6 +66,12 @@ public class PlayerMovement : MonoBehaviour
 
     void FixedUpdate()
     {
+        if (isShowingKey)
+        {
+            rb.linearVelocity = Vector2.zero;
+            return;
+        }
+
         DayManager dayManager = DayManager.Instance;
         if (dayManager != null && dayManager.IntroRoomLockActive &&
             dayManager.TryGetIntroSafeRoomBounds(out Bounds safeRoomBounds))
@@ -91,5 +109,76 @@ public class PlayerMovement : MonoBehaviour
     public void OnMove(InputValue value)
     {
         moveInput = value.Get<Vector2>();
+    }
+
+    public void PlayKeyPickupAnimation(Sprite keySprite)
+    {
+        if (hasPlayedKeyPickupAnimation || keySprite == null)
+        {
+            return;
+        }
+
+        hasPlayedKeyPickupAnimation = true;
+        if (keyPickupCoroutine != null)
+        {
+            StopCoroutine(keyPickupCoroutine);
+        }
+
+        keyPickupCoroutine = StartCoroutine(RaiseKey(keySprite));
+    }
+
+    private IEnumerator RaiseKey(Sprite keySprite)
+    {
+        isShowingKey = true;
+        rb.linearVelocity = Vector2.zero;
+
+        GameObject keyObject = new GameObject("Araya Raised Key");
+        keyObject.transform.SetParent(transform, false);
+        keyObject.transform.localScale = Vector3.one * 2.5f;
+        SpriteRenderer keyRenderer = keyObject.AddComponent<SpriteRenderer>();
+        keyRenderer.sprite = keySprite;
+
+        SpriteRenderer characterRenderer = GetComponent<SpriteRenderer>();
+        if (characterRenderer != null)
+        {
+            keyRenderer.sortingLayerID = characterRenderer.sortingLayerID;
+            keyRenderer.sortingOrder = characterRenderer.sortingOrder + 5;
+        }
+
+        const float raiseDuration = 0.45f;
+        const float holdDuration = 0.7f;
+        const float lowerDuration = 0.25f;
+        Vector3 handPosition = new Vector3(0.24f, 0.16f, 0f);
+        Vector3 raisedPosition = new Vector3(0.2f, 0.72f, 0f);
+        float elapsed = 0f;
+
+        while (elapsed < raiseDuration)
+        {
+            elapsed += Time.deltaTime;
+            float progress = Mathf.Clamp01(elapsed / raiseDuration);
+            float easedProgress = Mathf.SmoothStep(0f, 1f, progress);
+            keyObject.transform.localPosition = Vector3.Lerp(handPosition, raisedPosition, easedProgress);
+            keyObject.transform.localRotation = Quaternion.Euler(0f, 0f, Mathf.Lerp(-55f, 0f, easedProgress));
+            yield return null;
+        }
+
+        keyObject.transform.localPosition = raisedPosition;
+        keyObject.transform.localRotation = Quaternion.identity;
+        yield return new WaitForSeconds(holdDuration);
+
+        elapsed = 0f;
+        while (elapsed < lowerDuration)
+        {
+            elapsed += Time.deltaTime;
+            float progress = Mathf.Clamp01(elapsed / lowerDuration);
+            Color color = keyRenderer.color;
+            color.a = 1f - progress;
+            keyRenderer.color = color;
+            yield return null;
+        }
+
+        Destroy(keyObject);
+        isShowingKey = false;
+        keyPickupCoroutine = null;
     }
 }

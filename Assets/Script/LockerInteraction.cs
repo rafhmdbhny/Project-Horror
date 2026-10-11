@@ -107,6 +107,7 @@ public class LockerInteraction : MonoBehaviour
         if (containsKey)
         {
             LockerKeyManager.Instance.hasKey = true;
+            LockerKeyManager.Instance.NotifyKeyCollected();
             Debug.Log("DAPAT KUNCI! Kamu menemukan Kunci Pintu Keluar di loker ini!");
             if (fPromptUI != null) fPromptUI.SetActive(false);
         }

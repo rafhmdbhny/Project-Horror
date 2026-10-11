@@ -10,6 +10,9 @@ public class LockerKeyManager : MonoBehaviour
     [Header("Locker References")]
     public LockerInteraction[] allLockers; // Daftar semua loker di hall
 
+    [Header("Pickup Animation")]
+    [SerializeField] private Sprite keySprite;
+
     private void Awake()
     {
         if (Instance == null) Instance = this;
@@ -34,5 +37,30 @@ public class LockerKeyManager : MonoBehaviour
         allLockers[randomIndex].SetHasKey(true);
 
         Debug.Log($"[LockerManager] Kunci disembunyikan di Loker index ke-{randomIndex} ({allLockers[randomIndex].gameObject.name})");
+    }
+
+    public void NotifyKeyCollected()
+    {
+        GameObject playerObject = GameObject.FindGameObjectWithTag("Player");
+        if (playerObject == null)
+        {
+            Debug.LogError("Kunci berhasil didapat, tetapi GameObject dengan tag Player tidak ditemukan.", this);
+            return;
+        }
+
+        PlayerMovement playerMovement = playerObject.GetComponent<PlayerMovement>();
+        if (playerMovement == null)
+        {
+            Debug.LogError("Kunci berhasil didapat, tetapi Player tidak memiliki komponen PlayerMovement.", playerObject);
+            return;
+        }
+
+        if (keySprite == null)
+        {
+            Debug.LogError("Sprite kunci untuk animasi pickup belum di-assign pada LockerKeyManager.", this);
+            return;
+        }
+
+        playerMovement.PlayKeyPickupAnimation(keySprite);
     }
 }

@@ -11,6 +11,7 @@ public class ExitEndingTrigger : MonoBehaviour
     [Header("Video Settings")]
     public VideoPlayer videoPlayer;     // Komponen VideoPlayer
     public VideoClip creditCutscene;    // Video Credit Scene / Ending
+    [SerializeField] private VideoClip legendaryCatRipCutscene;
 
     [Header("Scene Settings")]
     public string mainMenuSceneName = "MainMenu";
@@ -35,6 +36,12 @@ public class ExitEndingTrigger : MonoBehaviour
             return false;
         }
 
+        if (videoPlayer == null || creditCutscene == null || legendaryCatRipCutscene == null)
+        {
+            Debug.LogError("Ending membutuhkan VideoPlayer, video credits, dan video RIP Legendary Cat.", this);
+            return false;
+        }
+
         if (!CharacterHealthSystem.TryBeginEnding())
         {
             return false;
@@ -48,37 +55,42 @@ public class ExitEndingTrigger : MonoBehaviour
             exitBarrier.SetActive(false);
         }
 
-        // 2. Putar Video Credit Scene
-        if (videoPlayer != null && creditCutscene != null)
-        {
-            videoPlayer.loopPointReached -= OnCreditVideoEnd;
-            videoPlayer.loopPointReached += OnCreditVideoEnd;
-
-            videoPlayer.clip = creditCutscene;
-            if (videoPanelUI != null) videoPanelUI.SetActive(true);
-            videoPlayer.Play();
-        }
-        else
-        {
-            // If no credit video is assigned, return to the main menu immediately.
-            LoadMainMenu();
-        }
+        videoPlayer.loopPointReached -= OnCreditVideoEnd;
+        videoPlayer.loopPointReached -= OnLegendaryCatRipVideoEnd;
+        videoPlayer.loopPointReached += OnCreditVideoEnd;
+        videoPlayer.clip = creditCutscene;
+        if (videoPanelUI != null) videoPanelUI.SetActive(true);
+        videoPlayer.Play();
 
         return true;
     }
 
     private void OnCreditVideoEnd(VideoPlayer vp)
     {
+        if (vp == null)
+        {
+            Debug.LogError("Video credits selesai tanpa VideoPlayer yang valid.", this);
+            LoadMainMenu();
+            return;
+        }
+
+        vp.loopPointReached -= OnCreditVideoEnd;
+        vp.Stop();
+        vp.clip = legendaryCatRipCutscene;
+        vp.loopPointReached += OnLegendaryCatRipVideoEnd;
+        vp.Play();
+    }
+
+    private void OnLegendaryCatRipVideoEnd(VideoPlayer vp)
+    {
         if (vp != null)
         {
-            vp.loopPointReached -= OnCreditVideoEnd;
+            vp.loopPointReached -= OnLegendaryCatRipVideoEnd;
             vp.Stop();
             vp.clip = null;
         }
 
         if (videoPanelUI != null) videoPanelUI.SetActive(false);
-
-        // Return to the main menu after the credits finish.
         LoadMainMenu();
     }
 
@@ -93,6 +105,7 @@ public class ExitEndingTrigger : MonoBehaviour
         if (videoPlayer != null)
         {
             videoPlayer.loopPointReached -= OnCreditVideoEnd;
+            videoPlayer.loopPointReached -= OnLegendaryCatRipVideoEnd;
         }
     }
 }

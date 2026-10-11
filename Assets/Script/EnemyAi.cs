@@ -143,9 +143,11 @@ public class EnemyAI : MonoBehaviour
 
     private bool WouldEnterSafeRoom(Vector2 velocity)
     {
-        if (DayManager.Instance == null ||
-            DayManager.Instance.currentDay != 2 ||
-            !DayManager.Instance.TryGetIntroSafeRoomBounds(out Bounds safeRoomBounds))
+        DayManager dayManager = DayManager.Instance;
+        bool safeRoomBoundaryApplies = dayManager != null &&
+            (dayManager.currentDay == 2 || (dayManager.currentDay == 3 && !dayManager.isNight));
+        if (!safeRoomBoundaryApplies ||
+            !dayManager.TryGetIntroSafeRoomBounds(out Bounds safeRoomBounds))
         {
             return false;
         }

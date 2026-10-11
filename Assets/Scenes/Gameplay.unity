@@ -6675,6 +6675,7 @@ MonoBehaviour:
   - {fileID: 571461536}
   - {fileID: 1186601542}
   - {fileID: 937836061}
+  keySprite: {fileID: 7379594782029771381, guid: 4e37ded56cbd3724a99c601341931d78, type: 3}
 --- !u!4 &741057641
 Transform:
   m_ObjectHideFlags: 0
@@ -14986,6 +14987,7 @@ MonoBehaviour:
   videoPanelUI: {fileID: 1857198260}
   videoPlayer: {fileID: 1857198265}
   creditCutscene: {fileID: 32900000, guid: 5aa5868fd1d18c64c9f66d731aad32ce, type: 3}
+  legendaryCatRipCutscene: {fileID: 32900000, guid: 0e295fdf3867eb74f83caec7f9381f93, type: 3}
   mainMenuSceneName: MainMenu
 --- !u!1 &1774353932
 GameObject:
@@ -15190,6 +15192,7 @@ MonoBehaviour:
   questionText: {fileID: 441984690}
   buttonAText: {fileID: 165170912}
   buttonBText: {fileID: 2766291}
+  playerCamera: {fileID: 519420031}
   enemy: {fileID: 1114411490}
   questManager: {fileID: 159567965}
   dayManager: {fileID: 1055157674}
