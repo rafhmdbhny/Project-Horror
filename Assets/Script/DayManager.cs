@@ -232,7 +232,9 @@ public class DayManager : MonoBehaviour
     public void SetCanSleep(bool value) => canSleep = value;
 
     public bool CanStartMissions => hasTalkedToLegendaryCat;
-    public bool IntroRoomLockActive => currentDay <= 3 && !hasTalkedToLegendaryCat;
+    public bool IsFinalNight => currentDay == 3 && isNight;
+    public bool CanLeaveIntroRoom => hasTalkedToLegendaryCat || IsFinalNight;
+    public bool IntroRoomLockActive => currentDay <= 3 && !CanLeaveIntroRoom;
 
     public void MarkLegendaryCatTalkedTo()
     {

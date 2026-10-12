@@ -30,6 +30,7 @@ public class GameplayHud : MonoBehaviour
     private bool hasMapBounds;
     private bool editorPreviewCreated;
     private bool dialogueOpen;
+    private bool endingStarted;
 
     private sealed class MapRoomMarker
     {
@@ -97,6 +98,12 @@ public class GameplayHud : MonoBehaviour
             return;
         }
 
+        if (endingStarted)
+        {
+            hudCanvas.enabled = false;
+            return;
+        }
+
         hudCanvas.enabled = !sleepManager.IsPlaying && !dialogueOpen;
         if (!hudCanvas.enabled)
         {
@@ -119,7 +126,17 @@ public class GameplayHud : MonoBehaviour
         dialogueOpen = isOpen;
         if (hudCanvas != null && Application.isPlaying)
         {
-            hudCanvas.enabled = !dialogueOpen && (sleepManager == null || !sleepManager.IsPlaying);
+            hudCanvas.enabled = !endingStarted && !dialogueOpen &&
+                (sleepManager == null || !sleepManager.IsPlaying);
+        }
+    }
+
+    public void HideForEnding()
+    {
+        endingStarted = true;
+        if (hudCanvas != null)
+        {
+            hudCanvas.enabled = false;
         }
     }
 
@@ -385,6 +402,27 @@ public class GameplayHud : MonoBehaviour
 
         bool questOneCompleted = dayManager != null && dayManager.CanStartMissions;
         QuizTrigger[] triggers = dayManager != null ? dayManager.allNotebookTriggers : null;
+        if (dayManager != null && dayManager.IsFinalNight)
+        {
+            for (int i = 0; i < questTexts.Length; i++)
+            {
+                if (questTexts[i] != null)
+                {
+                    questTexts[i].text = i == 0
+                        ? "01  Find the exit key in a locker"
+                        : i == 1
+                            ? "02  Avoid the enemy"
+                            : i == 2
+                                ? "03  Escape through the exit"
+                                : string.Empty;
+                    questTexts[i].color = i == 0
+                        ? new Color(1f, 0.86f, 0.58f, 1f)
+                        : Color.white;
+                }
+            }
+            return;
+        }
+
         for (int i = 0; i < questTexts.Length; i++)
         {
             if (questTexts[i] == null)

@@ -11,6 +11,7 @@ public class PlayerMovement : MonoBehaviour
     private Collider2D playerCollider;
     private bool hasEnteredIntroSafeRoom;
     private bool isShowingKey;
+    private bool movementEnabled = true;
     private bool hasPlayedKeyPickupAnimation;
     private Coroutine keyPickupCoroutine;
 
@@ -28,6 +29,12 @@ public class PlayerMovement : MonoBehaviour
 
     void Update()
     {
+        if (!movementEnabled)
+        {
+            animator.SetFloat("Speed", 0f);
+            return;
+        }
+
         if (isShowingKey)
         {
             animator.SetFloat("Speed", 0f);
@@ -66,9 +73,9 @@ public class PlayerMovement : MonoBehaviour
 
     void FixedUpdate()
     {
-        if (isShowingKey)
+        if (!movementEnabled || isShowingKey)
         {
-            rb.linearVelocity = Vector2.zero;
+            if (rb != null) rb.linearVelocity = Vector2.zero;
             return;
         }
 
@@ -108,7 +115,17 @@ public class PlayerMovement : MonoBehaviour
 
     public void OnMove(InputValue value)
     {
-        moveInput = value.Get<Vector2>();
+        moveInput = movementEnabled ? value.Get<Vector2>() : Vector2.zero;
+    }
+
+    public void SetMovementEnabled(bool enabled)
+    {
+        movementEnabled = enabled;
+        if (!enabled)
+        {
+            moveInput = Vector2.zero;
+            if (rb != null) rb.linearVelocity = Vector2.zero;
+        }
     }
 
     public void PlayKeyPickupAnimation(Sprite keySprite)

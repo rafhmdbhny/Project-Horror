@@ -55,6 +55,17 @@ public class NPCTalk : MonoBehaviour
 
     private void Update()
     {
+        if (dayManager != null && dayManager.IsFinalNight)
+        {
+            if (promptE != null) promptE.SetActive(false);
+            if (isDialogueActive)
+            {
+                dialogueCompleted = false;
+                EndDialogue();
+            }
+            return;
+        }
+
         // Tombol E tetap bisa ditekan sebagai alternatif keyboard
         if (isPlayerInRange && Input.GetKeyDown(KeyCode.E))
         {
@@ -87,6 +98,7 @@ public class NPCTalk : MonoBehaviour
     public void StartDialogue()
     {
         if (dayManager == null) return;
+        if (dayManager.IsFinalNight) return;
         if (dayDialogues == null || dayDialogues.Length == 0) return;
 
         int dayIndex = dayManager.currentDay - 1;
@@ -215,7 +227,11 @@ public class NPCTalk : MonoBehaviour
         if (dialoguePanel != null) dialoguePanel.SetActive(false);
         if (closeButton != null) closeButton.SetActive(false); 
         if (nextButton != null) nextButton.SetActive(false); 
-        if (promptE != null && isPlayerInRange) promptE.SetActive(true);
+        if (promptE != null && isPlayerInRange &&
+            (dayManager == null || !dayManager.IsFinalNight))
+        {
+            promptE.SetActive(true);
+        }
         if (gameplayHud != null)
         {
             gameplayHud.SetDialogueOpen(false);
@@ -232,7 +248,11 @@ public class NPCTalk : MonoBehaviour
         if (other.CompareTag("Player"))
         {
             isPlayerInRange = true;
-            if (promptE != null && !isDialogueActive) promptE.SetActive(true);
+            if (promptE != null && !isDialogueActive &&
+                (dayManager == null || !dayManager.IsFinalNight))
+            {
+                promptE.SetActive(true);
+            }
         }
     }
 

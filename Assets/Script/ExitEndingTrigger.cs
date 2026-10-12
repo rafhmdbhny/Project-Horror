@@ -47,6 +47,12 @@ public class ExitEndingTrigger : MonoBehaviour
             return false;
         }
 
+        GameplayHud gameplayHud = FindFirstObjectByType<GameplayHud>();
+        if (gameplayHud != null)
+        {
+            gameplayHud.HideForEnding();
+        }
+
         isPlaying = true;
 
         // 1. Matikan tembok barrier fisik jika masih aktif

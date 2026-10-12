@@ -32,7 +32,7 @@ public class ExitBarrier : MonoBehaviour
         // Deteksi tombol E saat pemain berada di area trigger
         if (isPlayerInRange && Input.GetKeyDown(KeyCode.E))
         {
-            if (dayManager != null && !dayManager.CanStartMissions)
+            if (dayManager != null && !dayManager.CanLeaveIntroRoom)
             {
                 Debug.Log("Bicara dengan Legendary Cat dulu sebelum melanjutkan misi malam.", this);
                 return;
@@ -99,7 +99,7 @@ public class ExitBarrier : MonoBehaviour
         }
 
         bool canShowPrompt = isPlayerInRange &&
-            (dayManager == null || dayManager.CanStartMissions);
+            (dayManager == null || dayManager.CanLeaveIntroRoom);
         if (pressEPrompt.activeSelf != canShowPrompt)
         {
             pressEPrompt.SetActive(canShowPrompt);

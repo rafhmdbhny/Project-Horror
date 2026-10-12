@@ -19,7 +19,11 @@ public class QuizTrigger : MonoBehaviour
         {
             if (DayManager.Instance != null && !DayManager.Instance.CanStartNotebook(this))
             {
-                if (!DayManager.Instance.CanStartMissions)
+                if (DayManager.Instance.IsFinalNight)
+                {
+                    Debug.Log("Cari kunci pintu keluar di salah satu loker malam ini.", this);
+                }
+                else if (!DayManager.Instance.CanStartMissions)
                 {
                     Debug.Log("Bicara dengan Legendary Cat dulu sebelum memulai misi fase ini.", this);
                 }

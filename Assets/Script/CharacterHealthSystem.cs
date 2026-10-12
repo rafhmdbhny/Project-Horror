@@ -124,12 +124,13 @@ public class CharacterHealthSystem : MonoBehaviour
 
         if (healthCanvas != null)
         {
-            healthCanvas.enabled = !sleepManager.IsPlaying && !isDefeated;
+            healthCanvas.enabled = !isEndingStarted && !sleepManager.IsPlaying && !isDefeated;
         }
 
         if (ciputraHealthGroup != null && ciputraCharacter != null)
         {
-            ciputraHealthGroup.SetActive(ciputraCharacter.activeInHierarchy && !isDefeated);
+            ciputraHealthGroup.SetActive(ciputraCharacter.activeInHierarchy &&
+                !isDefeated && !isEndingStarted);
         }
     }
 
@@ -152,6 +153,16 @@ public class CharacterHealthSystem : MonoBehaviour
         }
 
         instance.isEndingStarted = true;
+        if (instance.healthCanvas != null)
+        {
+            instance.healthCanvas.enabled = false;
+        }
+
+        if (instance.ciputraHealthGroup != null)
+        {
+            instance.ciputraHealthGroup.SetActive(false);
+        }
+
         foreach (EnemyAI enemy in instance.enemies)
         {
             if (enemy != null)

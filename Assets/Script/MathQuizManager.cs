@@ -9,7 +9,8 @@ public class MathQuizManager : MonoBehaviour
     public TextMeshProUGUI questionText;
     public TextMeshProUGUI buttonAText;
     public TextMeshProUGUI buttonBText;
-    public Camera playerCamera;
+    [SerializeField] private Camera arayaCamera;
+    [SerializeField] private PlayerMovement arayaMovement;
 
     [Header("Script & Spawn References")]
     public EnemyAI enemy;
@@ -25,6 +26,9 @@ public class MathQuizManager : MonoBehaviour
     private bool correctIsA;
     private int currentDifficulty = 1;
     private QuizTrigger currentActiveTrigger;
+    private Canvas quizCanvas;
+    private RectTransform quizViewport;
+    private RectTransform quizPanelRect;
     private Image screenDimmer;
     private TextMeshProUGUI quizProgressText;
     private Sprite generatedUiSprite;
@@ -44,6 +48,7 @@ public class MathQuizManager : MonoBehaviour
     {
         currentActiveTrigger = trigger;
         GenerateQuestionForCurrentProgress();
+        UpdateQuizViewport();
 
         if (screenDimmer != null)
         {
@@ -54,7 +59,7 @@ public class MathQuizManager : MonoBehaviour
         {
             quizPanel.SetActive(true);
         }
-        Time.timeScale = 0f;
+        arayaMovement.SetMovementEnabled(false);
     }
 
     public void HideQuiz()
@@ -68,7 +73,10 @@ public class MathQuizManager : MonoBehaviour
         {
             quizPanel.SetActive(false);
         }
-        Time.timeScale = 1f;
+        if (arayaMovement != null)
+        {
+            arayaMovement.SetMovementEnabled(true);
+        }
     }
 
     void GenerateQuestionForCurrentProgress()
@@ -135,36 +143,51 @@ public class MathQuizManager : MonoBehaviour
             return;
         }
 
-        Canvas quizCanvas = quizPanel.GetComponentInParent<Canvas>();
+        quizCanvas = quizPanel.GetComponentInParent<Canvas>();
         if (quizCanvas == null)
         {
             Debug.LogError("MathQuizManager: Quiz Panel harus berada di dalam Canvas.", quizPanel);
             return;
         }
 
-        if (playerCamera == null)
+        if (arayaCamera == null)
         {
             Debug.LogError("MathQuizManager: Kamera Araya belum di-assign.", this);
             return;
         }
 
-        quizCanvas.renderMode = RenderMode.ScreenSpaceCamera;
-        quizCanvas.worldCamera = playerCamera;
-        quizCanvas.planeDistance = Mathf.Max(1f, playerCamera.nearClipPlane + 0.1f);
+        if (arayaMovement == null)
+        {
+            Debug.LogError("MathQuizManager: PlayerMovement Araya belum di-assign.", this);
+            return;
+        }
+
+        quizCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        quizCanvas.worldCamera = null;
+        quizCanvas.overrideSorting = true;
+        quizCanvas.sortingOrder = 1000;
         quizCanvas.transform.localScale = Vector3.one;
 
+        GameObject viewportObject = new GameObject("Araya Quiz Viewport", typeof(RectTransform));
+        viewportObject.transform.SetParent(quizCanvas.transform, false);
+        quizViewport = viewportObject.GetComponent<RectTransform>();
+        quizViewport.pivot = Vector2.zero;
+        quizViewport.sizeDelta = Vector2.zero;
+
+        quizPanelRect = panelRect;
+        quizPanelRect.SetParent(quizViewport, false);
+
         generatedUiSprite = CreateRoundedSprite();
-        Transform canvasRoot = quizPanel.transform.parent;
         GameObject dimmerObject = new GameObject("Quiz Screen Dimmer",
             typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-        dimmerObject.transform.SetParent(canvasRoot, false);
-        dimmerObject.transform.SetAsFirstSibling();
+        dimmerObject.transform.SetParent(quizViewport, false);
 
         RectTransform dimmerRect = dimmerObject.GetComponent<RectTransform>();
         dimmerRect.anchorMin = Vector2.zero;
         dimmerRect.anchorMax = Vector2.one;
         dimmerRect.offsetMin = Vector2.zero;
         dimmerRect.offsetMax = Vector2.zero;
+        dimmerObject.transform.SetAsFirstSibling();
 
         screenDimmer = dimmerObject.GetComponent<Image>();
         screenDimmer.sprite = CreateWhiteSprite();
@@ -207,6 +230,38 @@ public class MathQuizManager : MonoBehaviour
         ConfigureQuestionText();
         ConfigureAnswerButton(buttonAText, new Vector2(-105f, -65f), new Color(0.15f, 0.28f, 0.39f, 1f));
         ConfigureAnswerButton(buttonBText, new Vector2(105f, -65f), new Color(0.26f, 0.21f, 0.35f, 1f));
+        UpdateQuizViewport();
+    }
+
+    private void UpdateQuizViewport()
+    {
+        if (quizViewport == null || arayaCamera == null)
+        {
+            return;
+        }
+
+        Rect cameraRect = arayaCamera.rect;
+        quizViewport.anchorMin = cameraRect.min;
+        quizViewport.anchorMax = cameraRect.max;
+        quizViewport.offsetMin = Vector2.zero;
+        quizViewport.offsetMax = Vector2.zero;
+
+        if (quizPanelRect == null)
+        {
+            return;
+        }
+
+        RectTransform canvasRect = quizCanvas.transform as RectTransform;
+        if (canvasRect == null)
+        {
+            Debug.LogError("MathQuizManager: Quiz Canvas harus memiliki RectTransform.", quizCanvas);
+            return;
+        }
+
+        float viewportWidth = canvasRect.rect.width * cameraRect.width;
+        float viewportHeight = canvasRect.rect.height * cameraRect.height;
+        float scale = Mathf.Min(1f, (viewportWidth - 24f) / 460f, (viewportHeight - 24f) / 300f);
+        quizPanelRect.localScale = Vector3.one * Mathf.Clamp(scale, 0.1f, 1f);
     }
 
     private void ConfigureQuestionText()
@@ -262,6 +317,7 @@ public class MathQuizManager : MonoBehaviour
         buttonImage.sprite = generatedUiSprite;
         buttonImage.type = Image.Type.Sliced;
         buttonImage.color = color;
+        buttonImage.raycastTarget = true;
         AddOutline(buttonImage, new Color(0.54f, 0.69f, 0.78f, 0.75f), new Vector2(1f, -1f));
 
         ColorBlock buttonColors = button.colors;
