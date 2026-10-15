@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <title>My project (1)</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main id="unity-container">
+    <canvas id="unity-canvas" width="1280" height="720" tabindex="-1"></canvas>
+    <div id="unity-loading" aria-live="polite">
+      <div class="loading-title">My project (1)</div>
+      <div class="loading-track"><div id="unity-progress"></div></div>
+    </div>
+    <div id="unity-warning"></div>
+    <button id="unity-fullscreen" type="button" aria-label="Enter fullscreen">⛶</button>
+  </main>
+  <script>
+    const canvas = document.querySelector("#unity-canvas");
+    const buildUrl = "Build";
+    const config = {
+      dataUrl: buildUrl + "/Web_GuildV4.data.gz",
+      frameworkUrl: buildUrl + "/Web_GuildV4.framework.js.gz",
+      codeUrl: buildUrl + "/Web_GuildV4.wasm.gz",
+      streamingAssetsUrl: "StreamingAssets",
+      companyName: "DefaultCompany",
+      productName: "My project (1)",
+      productVersion: "1.0",
+      showBanner(message, type) {
+        const warning = document.querySelector("#unity-warning");
+        warning.textContent = message;
+        warning.className = type || "";
+        warning.style.display = "block";
+        if (type !== "error") {
+          setTimeout(() => warning.style.display = "none", 5000);
+        }
+      }
+    };
+
+    function resizeCanvas() {
+      canvas.style.width = "100%";
+      canvas.style.height = "100%";
+    }
+
+    resizeCanvas();
+    window.addEventListener("resize", resizeCanvas);
+    document.querySelector("#unity-loading").style.display = "grid";
+
+    const loader = document.createElement("script");
+    loader.src = buildUrl + "/Web_GuildV4.loader.js";
+    loader.onload = () => {
+      createUnityInstance(canvas, config, progress => {
+        document.querySelector("#unity-progress").style.width = `${progress * 100}%`;
+      }).then(unityInstance => {
+        document.querySelector("#unity-loading").style.display = "none";
+        document.querySelector("#unity-fullscreen").addEventListener("click", () => {
+          unityInstance.SetFullscreen(1);
+        });
+      }).catch(message => {
+        document.querySelector("#unity-loading").textContent = message;
+      });
+    };
+    document.body.appendChild(loader);
+  </script>
+</body>
+</html>

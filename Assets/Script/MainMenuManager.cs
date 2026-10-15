@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using TMPro;
+using UnityEngine.Video;
 
 public class MainMenuManager : MonoBehaviour
 {
@@ -19,6 +20,7 @@ public class MainMenuManager : MonoBehaviour
     private void Awake()
     {
         AudioListener.volume = Mathf.Clamp01(PlayerPrefs.GetFloat(VolumePreferenceKey, DefaultVolume));
+        StartMenuVideos();
 
         if (menuCanvas == null || menuPanel == null)
         {
@@ -28,6 +30,19 @@ public class MainMenuManager : MonoBehaviour
 
         StyleExistingMenuText();
         CreateOptionsPanel();
+    }
+
+    private void StartMenuVideos()
+    {
+        foreach (VideoPlayer player in FindObjectsByType<VideoPlayer>(FindObjectsSortMode.None))
+        {
+            if (player.clip == null)
+            {
+                continue;
+            }
+            VideoClip clip = player.clip;
+            WebGLVideoUtility.Play(player, clip, this);
+        }
     }
 
     public void PlayGame()

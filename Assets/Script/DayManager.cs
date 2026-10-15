@@ -217,7 +217,13 @@ public class DayManager : MonoBehaviour
             cameraAraya.rect = new Rect(0f, 0f, 1f, 1f);
             cameraCiputra.gameObject.SetActive(false);
             ciputraObject.SetActive(false);
+            return;
         }
+
+        cameraAraya.rect = new Rect(0f, 0f, 0.5f, 1f);
+        cameraCiputra.rect = new Rect(0.5f, 0f, 0.5f, 1f);
+        ciputraObject.SetActive(true);
+        cameraCiputra.gameObject.SetActive(true);
     }
 
     private void OnDestroy()
@@ -230,6 +236,9 @@ public class DayManager : MonoBehaviour
 
     public bool GetCanSleep() => canSleep;
     public void SetCanSleep(bool value) => canSleep = value;
+    public CiputraInteraction NoteCiputra => noteCiputra;
+    public Camera CameraAraya => cameraAraya;
+    public Camera CameraCiputra => cameraCiputra;
 
     public bool CanStartMissions => hasTalkedToLegendaryCat;
     public bool IsFinalNight => currentDay == 3 && isNight;

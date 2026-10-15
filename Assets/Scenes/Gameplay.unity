@@ -1369,7 +1369,7 @@ MonoBehaviour:
     m_Bits: 1
   m_VolumeTrigger: {fileID: 0}
   m_VolumeFrameworkUpdateModeOption: 2
-  m_RenderPostProcessing: 0
+  m_RenderPostProcessing: 1
   m_Antialiasing: 0
   m_AntialiasingQuality: 2
   m_StopNaN: 0
@@ -15656,6 +15656,7 @@ MonoBehaviour:
   sleepManager: {fileID: 1232530303}
   araya: {fileID: 1389968186}
   ciputra: {fileID: 57733586}
+  particleDustMaterial: {fileID: 2100000, guid: b13624dcf8d4483f8dc5e9ef8309e2c7, type: 2}
 --- !u!1 &1953305873
 GameObject:
   m_ObjectHideFlags: 0

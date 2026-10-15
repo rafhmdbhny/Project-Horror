@@ -102,6 +102,7 @@ public class CharacterHealthSystem : MonoBehaviour
         CreateHealthHud();
         CreateGameOverHud();
         UpdateHealthHud();
+        RefreshHealthHudVisibility();
 
         if (playDayOneIntroAfterReload)
         {
@@ -122,15 +123,35 @@ public class CharacterHealthSystem : MonoBehaviour
             return;
         }
 
+        RefreshHealthHudVisibility();
+    }
+
+    public static void RefreshCutsceneVisibility()
+    {
+        if (instance != null)
+        {
+            instance.RefreshHealthHudVisibility();
+        }
+    }
+
+    private void RefreshHealthHudVisibility()
+    {
+        bool hudVisible = !isEndingStarted && !isDefeated &&
+            !GameplayHud.IsCutscenePlaying && (sleepManager == null || !sleepManager.IsPlaying);
+
         if (healthCanvas != null)
         {
-            healthCanvas.enabled = !isEndingStarted && !sleepManager.IsPlaying && !isDefeated;
+            healthCanvas.enabled = hudVisible;
         }
 
         if (ciputraHealthGroup != null && ciputraCharacter != null)
         {
-            ciputraHealthGroup.SetActive(ciputraCharacter.activeInHierarchy &&
-                !isDefeated && !isEndingStarted);
+            bool ciputraHudVisible = hudVisible && DayManager.Instance != null &&
+                DayManager.Instance.currentDay >= 2 && ciputraCharacter.activeInHierarchy;
+            if (ciputraHealthGroup.activeSelf != ciputraHudVisible)
+            {
+                ciputraHealthGroup.SetActive(ciputraHudVisible);
+            }
         }
     }
 

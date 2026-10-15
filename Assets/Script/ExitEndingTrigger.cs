@@ -1,9 +1,13 @@
 using UnityEngine;
 using UnityEngine.Video;
 using UnityEngine.SceneManagement;
+using UnityEngine.UI;
 
 public class ExitEndingTrigger : MonoBehaviour
 {
+    private const string CreditVideoFileName = "EndingCredits.mp4";
+    private const string LegendaryCatRipVideoFileName = "LegendaryCatRip.mp4";
+
     [Header("UI & Barrier References")]
     public GameObject exitBarrier;      // Tembok/penghalang fisik
     public GameObject videoPanelUI;     // Panel Canvas UI Video
@@ -17,10 +21,32 @@ public class ExitEndingTrigger : MonoBehaviour
     public string mainMenuSceneName = "MainMenu";
 
     private bool isPlaying = false;
+    private RawImage videoDisplay;
+    private RectTransform videoDisplayRect;
+    private int lastScreenWidth;
+    private int lastScreenHeight;
+
+    private void Awake()
+    {
+        if (videoPlayer != null)
+        {
+            videoPlayer.playOnAwake = false;
+            videoPlayer.Stop();
+        }
+    }
 
     private void Start()
     {
+        ConfigureVideoDisplay();
         if (videoPanelUI != null) videoPanelUI.SetActive(false);
+    }
+
+    private void Update()
+    {
+        if (isPlaying && (Screen.width != lastScreenWidth || Screen.height != lastScreenHeight))
+        {
+            FitVideoToScreen();
+        }
     }
 
     public bool TryPlayEnding()
@@ -36,7 +62,9 @@ public class ExitEndingTrigger : MonoBehaviour
             return false;
         }
 
-        if (videoPlayer == null || creditCutscene == null || legendaryCatRipCutscene == null)
+        if (videoPlayer == null ||
+            (Application.platform != RuntimePlatform.WebGLPlayer &&
+             (creditCutscene == null || legendaryCatRipCutscene == null)))
         {
             Debug.LogError("Ending membutuhkan VideoPlayer, video credits, dan video RIP Legendary Cat.", this);
             return false;
@@ -64,11 +92,111 @@ public class ExitEndingTrigger : MonoBehaviour
         videoPlayer.loopPointReached -= OnCreditVideoEnd;
         videoPlayer.loopPointReached -= OnLegendaryCatRipVideoEnd;
         videoPlayer.loopPointReached += OnCreditVideoEnd;
-        videoPlayer.clip = creditCutscene;
         if (videoPanelUI != null) videoPanelUI.SetActive(true);
-        videoPlayer.Play();
+        FitVideoToScreen();
+        PlayVideo(creditCutscene, CreditVideoFileName);
 
         return true;
+    }
+
+    private void ConfigureVideoDisplay()
+    {
+        if (videoPanelUI == null)
+        {
+            return;
+        }
+
+        Image background = videoPanelUI.GetComponent<Image>();
+        if (background == null)
+        {
+            background = videoPanelUI.AddComponent<Image>();
+        }
+        background.color = Color.black;
+        background.raycastTarget = false;
+
+        CanvasScaler scaler = videoPanelUI.GetComponent<CanvasScaler>();
+        if (scaler != null)
+        {
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
+            scaler.matchWidthOrHeight = 0.5f;
+        }
+
+        videoDisplay = videoPanelUI.GetComponentInChildren<RawImage>(true);
+        if (videoDisplay != null)
+        {
+            videoDisplayRect = videoDisplay.rectTransform;
+            videoDisplay.raycastTarget = false;
+        }
+    }
+
+    private void FitVideoToScreen()
+    {
+        lastScreenWidth = Screen.width;
+        lastScreenHeight = Screen.height;
+        if (videoDisplayRect == null || lastScreenWidth <= 0 || lastScreenHeight <= 0)
+        {
+            return;
+        }
+
+        CanvasScaler scaler = videoPanelUI.GetComponent<CanvasScaler>();
+        float scaleFactor = scaler != null ? scaler.scaleFactor : 1f;
+        float screenAspect = (float)lastScreenWidth / lastScreenHeight;
+        float videoWidth = screenAspect > 16f / 9f
+            ? lastScreenHeight * 16f / 9f
+            : lastScreenWidth;
+        float videoHeight = screenAspect > 16f / 9f
+            ? lastScreenHeight
+            : lastScreenWidth * 9f / 16f;
+
+        videoDisplayRect.anchorMin = new Vector2(0.5f, 0.5f);
+        videoDisplayRect.anchorMax = new Vector2(0.5f, 0.5f);
+        videoDisplayRect.pivot = new Vector2(0.5f, 0.5f);
+        videoDisplayRect.anchoredPosition = Vector2.zero;
+        videoDisplayRect.sizeDelta = new Vector2(videoWidth / scaleFactor, videoHeight / scaleFactor);
+        lastScreenWidth = Screen.width;
+        lastScreenHeight = Screen.height;
+    }
+
+    private void PlayVideo(VideoClip clip, string webFileName)
+    {
+        videoPlayer.Stop();
+        videoPlayer.source = Application.platform == RuntimePlatform.WebGLPlayer
+            ? VideoSource.Url
+            : VideoSource.VideoClip;
+
+        if (Application.platform == RuntimePlatform.WebGLPlayer)
+        {
+            videoPlayer.clip = null;
+            videoPlayer.url = $"{Application.streamingAssetsPath.TrimEnd('/', '\\')}/{webFileName}";
+        }
+        else
+        {
+            videoPlayer.url = string.Empty;
+            videoPlayer.clip = clip;
+        }
+
+        videoPlayer.aspectRatio = VideoAspectRatio.FitInside;
+        videoPlayer.prepareCompleted -= OnVideoPrepared;
+        videoPlayer.prepareCompleted += OnVideoPrepared;
+        videoPlayer.errorReceived -= OnVideoError;
+        videoPlayer.errorReceived += OnVideoError;
+        videoPlayer.Prepare();
+    }
+
+    private void OnVideoPrepared(VideoPlayer vp)
+    {
+        vp.prepareCompleted -= OnVideoPrepared;
+        if (isPlaying)
+        {
+            vp.Play();
+        }
+    }
+
+    private void OnVideoError(VideoPlayer vp, string message)
+    {
+        Debug.LogError($"Video ending gagal diputar: {message}", this);
     }
 
     private void OnCreditVideoEnd(VideoPlayer vp)
@@ -82,9 +210,8 @@ public class ExitEndingTrigger : MonoBehaviour
 
         vp.loopPointReached -= OnCreditVideoEnd;
         vp.Stop();
-        vp.clip = legendaryCatRipCutscene;
         vp.loopPointReached += OnLegendaryCatRipVideoEnd;
-        vp.Play();
+        PlayVideo(legendaryCatRipCutscene, LegendaryCatRipVideoFileName);
     }
 
     private void OnLegendaryCatRipVideoEnd(VideoPlayer vp)
@@ -94,6 +221,7 @@ public class ExitEndingTrigger : MonoBehaviour
             vp.loopPointReached -= OnLegendaryCatRipVideoEnd;
             vp.Stop();
             vp.clip = null;
+            vp.url = string.Empty;
         }
 
         if (videoPanelUI != null) videoPanelUI.SetActive(false);
@@ -112,6 +240,8 @@ public class ExitEndingTrigger : MonoBehaviour
         {
             videoPlayer.loopPointReached -= OnCreditVideoEnd;
             videoPlayer.loopPointReached -= OnLegendaryCatRipVideoEnd;
+            videoPlayer.prepareCompleted -= OnVideoPrepared;
+            videoPlayer.errorReceived -= OnVideoError;
         }
     }
 }

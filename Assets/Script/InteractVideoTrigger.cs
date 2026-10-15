@@ -67,16 +67,18 @@ public class InteractVideoTrigger : MonoBehaviour
 
         isPlaying = true;
         isProcessing = true;
+        GameplayHud.SetCutscenePlaying(true);
 
         if (pressEPrompt != null) pressEPrompt.SetActive(false);
 
         // WAJIB: Unsubscribe dulu listener lama agar tidak pernah menumpuk
         videoPlayer.loopPointReached -= OnVideoEnd;
         videoPlayer.loopPointReached += OnVideoEnd;
+        videoPlayer.errorReceived -= OnVideoError;
+        videoPlayer.errorReceived += OnVideoError;
 
-        videoPlayer.clip = clip;
         if (videoPanelUI != null) videoPanelUI.SetActive(true);
-        videoPlayer.Play();
+        WebGLVideoUtility.Play(videoPlayer, clip, this);
         return true;
     }
 
@@ -86,6 +88,7 @@ public class InteractVideoTrigger : MonoBehaviour
         if (vp != null)
         {
             vp.loopPointReached -= OnVideoEnd;
+            vp.errorReceived -= OnVideoError;
             vp.Stop();
             vp.clip = null; // Kosongkan kaset video
         }
@@ -98,6 +101,7 @@ public class InteractVideoTrigger : MonoBehaviour
 
         // 3. Reset status bermain
         isPlaying = false;
+        GameplayHud.SetCutscenePlaying(false);
 
         // 4. Panggil NextDay HANYA SATU KALI
         if (DayManager.Instance != null)
@@ -112,6 +116,26 @@ public class InteractVideoTrigger : MonoBehaviour
         {
             pressEPrompt.SetActive(DayManager.Instance != null && DayManager.Instance.canSleep);
         }
+    }
+
+    private void OnVideoError(VideoPlayer vp, string message)
+    {
+        Debug.LogError($"Cutscene tidur gagal diputar: {message}", this);
+        if (vp != null)
+        {
+            vp.loopPointReached -= OnVideoEnd;
+            vp.errorReceived -= OnVideoError;
+            vp.Stop();
+        }
+
+        if (videoPanelUI != null)
+        {
+            videoPanelUI.SetActive(false);
+        }
+
+        isPlaying = false;
+        isProcessing = false;
+        GameplayHud.SetCutscenePlaying(false);
     }
 
     private void OnTriggerEnter2D(Collider2D other)
@@ -144,6 +168,7 @@ public class InteractVideoTrigger : MonoBehaviour
         if (videoPlayer != null)
         {
             videoPlayer.loopPointReached -= OnVideoEnd;
+            videoPlayer.errorReceived -= OnVideoError;
         }
     }
 }

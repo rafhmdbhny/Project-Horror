@@ -120,14 +120,12 @@ public class SleepManager : MonoBehaviour
         ciputraVideoFinished = !isCiputraPlaying;
         int arayaWidth = isCiputraPlaying ? Mathf.CeilToInt(Screen.width * 0.5f) : Screen.width;
         ResizeRenderTexture(arayaRenderTexture, arayaWidth, Screen.height);
-        arayaVideoPlayer.clip = arayaSleepVideos[arayaIndex];
         SetImageViewport(arayaVideoImage.rectTransform, 0f, isCiputraPlaying ? 0.5f : 1f);
         arayaVideoImage.gameObject.SetActive(true);
 
         if (isCiputraPlaying)
         {
             ResizeRenderTexture(ciputraRenderTexture, Mathf.CeilToInt(Screen.width * 0.5f), Screen.height);
-            ciputraVideoPlayer.clip = ciputraSleepVideos[ciputraIndex];
             SetImageViewport(ciputraVideoImage.rectTransform, 0.5f, 1f);
             ciputraVideoImage.gameObject.SetActive(true);
         }
@@ -140,11 +138,12 @@ public class SleepManager : MonoBehaviour
 
         isPlaying = true;
         videoCanvas.enabled = true;
+        GameplayHud.SetCutscenePlaying(true);
         SubscribeToVideoEvents();
-        arayaVideoPlayer.Play();
+        WebGLVideoUtility.Play(arayaVideoPlayer, arayaSleepVideos[arayaIndex], this);
         if (isCiputraPlaying)
         {
-            ciputraVideoPlayer.Play();
+            WebGLVideoUtility.Play(ciputraVideoPlayer, ciputraSleepVideos[ciputraIndex], this);
         }
 
         return true;
@@ -177,6 +176,7 @@ public class SleepManager : MonoBehaviour
         caughtVideoFinishedCallback = onFinished;
         arayaVideoFinished = false;
         ciputraVideoFinished = true;
+        GameplayHud.SetCutscenePlaying(true);
 
         ResizeRenderTexture(arayaRenderTexture, Screen.width, Screen.height);
         SetImageViewport(arayaVideoImage.rectTransform, 0f, 1f);
@@ -186,10 +186,9 @@ public class SleepManager : MonoBehaviour
             ciputraVideoImage.gameObject.SetActive(false);
         }
 
-        arayaVideoPlayer.clip = clip;
         videoCanvas.enabled = true;
         SubscribeToVideoEvents();
-        arayaVideoPlayer.Play();
+        WebGLVideoUtility.Play(arayaVideoPlayer, clip, this);
         return true;
     }
 
@@ -210,6 +209,7 @@ public class SleepManager : MonoBehaviour
         isPlaying = false;
         isCaughtVideoPlaying = false;
         caughtVideoFinishedCallback = null;
+        GameplayHud.SetCutscenePlaying(false);
 
         if (videoCanvas != null)
         {
@@ -326,6 +326,7 @@ public class SleepManager : MonoBehaviour
         {
             isCaughtVideoPlaying = false;
             isPlaying = false;
+            GameplayHud.SetCutscenePlaying(false);
             UnsubscribeFromVideoEvents();
             source.Pause();
 
@@ -360,6 +361,7 @@ public class SleepManager : MonoBehaviour
         }
 
         isPlaying = false;
+        GameplayHud.SetCutscenePlaying(false);
         videoCanvas.enabled = false;
 
         if (DayManager.Instance == null)
@@ -377,6 +379,7 @@ public class SleepManager : MonoBehaviour
         bool wasCaughtVideo = isCaughtVideoPlaying;
         isCaughtVideoPlaying = false;
         isPlaying = false;
+        GameplayHud.SetCutscenePlaying(false);
         Action onCaughtVideoError = caughtVideoFinishedCallback;
         caughtVideoFinishedCallback = null;
         UnsubscribeFromVideoEvents();
@@ -395,6 +398,7 @@ public class SleepManager : MonoBehaviour
 
     private void OnDestroy()
     {
+        GameplayHud.SetCutscenePlaying(false);
         UnsubscribeFromVideoEvents();
 
         if (arayaRenderTexture != null)

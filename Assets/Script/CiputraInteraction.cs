@@ -13,17 +13,16 @@ public class CiputraInteraction : MonoBehaviour
     [SerializeField] private GameObject promptF; // UI gambar/teks tombol F di atas note
 
     public bool isDay2 { get; private set; }
+    public bool HasActivated => isActivated;
+    public bool IsDay2Available => isDay2;
 
     private bool isPlayerInRange = false;
     private bool isActivated = false;
 
     void Start()
     {
-        // 1. Awal Game: Fullscreen Araya, Ciputra & Kamera Ciputra Mati
-        if (cameraAraya != null) cameraAraya.rect = new Rect(0f, 0f, 1f, 1f);
-        if (cameraCiputra != null) cameraCiputra.gameObject.SetActive(false);
-        if (ciputraObject != null) ciputraObject.SetActive(false);
-        if (promptF != null) promptF.SetActive(false);
+        isDay2 = DayManager.Instance != null && DayManager.Instance.currentDay >= 2;
+        UpdatePrompt();
     }
 
     void Update()

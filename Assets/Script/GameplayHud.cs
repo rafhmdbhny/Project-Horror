@@ -1,6 +1,8 @@
 using UnityEngine;
 using UnityEngine.UI;
 using TMPro;
+using UnityEngine.Rendering.Universal;
+using System.Collections.Generic;
 
 [ExecuteAlways]
 public class GameplayHud : MonoBehaviour
@@ -14,11 +16,16 @@ public class GameplayHud : MonoBehaviour
     [SerializeField] private SleepManager sleepManager;
     [SerializeField] private Transform araya;
     [SerializeField] private Transform ciputra;
+    [SerializeField] private Material particleDustMaterial;
 
     private Canvas hudCanvas;
     private Camera mapCamera;
     private RenderTexture mapTexture;
     private Sprite uiSprite;
+    private Sprite vignetteSprite;
+    private Texture2D vignetteTexture;
+    private Sprite scanlineSprite;
+    private Texture2D scanlineTexture;
     private RectTransform mapViewport;
     private RectTransform arayaMarker;
     private RectTransform ciputraMarker;
@@ -31,11 +38,22 @@ public class GameplayHud : MonoBehaviour
     private bool editorPreviewCreated;
     private bool dialogueOpen;
     private bool endingStarted;
+    private static bool cutscenePlaying;
+    public static bool IsCutscenePlaying => cutscenePlaying;
+    private readonly List<DustEmitter> dustEmitters = new List<DustEmitter>();
 
     private sealed class MapRoomMarker
     {
         public QuizTrigger trigger;
         public RectTransform marker;
+    }
+
+    private sealed class DustEmitter
+    {
+        public Camera camera;
+        public ParticleSystem.ShapeModule shape;
+        public float orthographicSize;
+        public float aspect;
     }
 
     private void OnEnable()
@@ -63,7 +81,13 @@ public class GameplayHud : MonoBehaviour
             return;
         }
 
+        cutscenePlaying = false;
         CreateCanvas();
+        CreateVignette();
+        CreateScanlineOverlay();
+        CreateCameraDust(dayManager.CameraAraya);
+        CreateCameraDust(dayManager.CameraCiputra);
+        AddSafeRoomLightFlicker();
         CreateMap();
         CreateQuestPanel();
     }
@@ -104,7 +128,8 @@ public class GameplayHud : MonoBehaviour
             return;
         }
 
-        hudCanvas.enabled = !sleepManager.IsPlaying && !dialogueOpen;
+        hudCanvas.enabled = !sleepManager.IsPlaying && !dialogueOpen && !cutscenePlaying;
+        UpdateCameraDustBounds();
         if (!hudCanvas.enabled)
         {
             return;
@@ -127,8 +152,21 @@ public class GameplayHud : MonoBehaviour
         if (hudCanvas != null && Application.isPlaying)
         {
             hudCanvas.enabled = !endingStarted && !dialogueOpen &&
-                (sleepManager == null || !sleepManager.IsPlaying);
+                !cutscenePlaying && (sleepManager == null || !sleepManager.IsPlaying);
         }
+    }
+
+    public static void SetCutscenePlaying(bool isPlaying)
+    {
+        cutscenePlaying = isPlaying;
+        GameplayHud hud = FindFirstObjectByType<GameplayHud>();
+        if (hud != null && hud.hudCanvas != null && Application.isPlaying)
+        {
+            hud.hudCanvas.enabled = !isPlaying && !hud.endingStarted && !hud.dialogueOpen &&
+                (hud.sleepManager == null || !hud.sleepManager.IsPlaying);
+        }
+
+        CharacterHealthSystem.RefreshCutsceneVisibility();
     }
 
     public void HideForEnding()
@@ -191,10 +229,31 @@ public class GameplayHud : MonoBehaviour
             DestroyGeneratedObject(uiSprite);
         }
 
+        if (vignetteSprite != null)
+        {
+            DestroyGeneratedObject(vignetteSprite);
+        }
+        if (vignetteTexture != null)
+        {
+            DestroyGeneratedObject(vignetteTexture);
+        }
+        if (scanlineSprite != null)
+        {
+            DestroyGeneratedObject(scanlineSprite);
+        }
+        if (scanlineTexture != null)
+        {
+            DestroyGeneratedObject(scanlineTexture);
+        }
         hudCanvas = null;
         mapCamera = null;
         mapTexture = null;
         uiSprite = null;
+        vignetteSprite = null;
+        vignetteTexture = null;
+        scanlineSprite = null;
+        scanlineTexture = null;
+        dustEmitters.Clear();
         mapViewport = null;
         arayaMarker = null;
         ciputraMarker = null;
@@ -286,26 +345,242 @@ public class GameplayHud : MonoBehaviour
         FitMapCamera();
     }
 
+    private void CreateVignette()
+    {
+        const int textureSize = 128;
+        vignetteTexture = new Texture2D(textureSize, textureSize, TextureFormat.RGBA32, false)
+        {
+            name = "Gameplay Vignette",
+            filterMode = FilterMode.Bilinear,
+            wrapMode = TextureWrapMode.Clamp,
+            hideFlags = HideFlags.DontSave
+        };
+
+        Color[] pixels = new Color[textureSize * textureSize];
+        for (int y = 0; y < textureSize; y++)
+        {
+            for (int x = 0; x < textureSize; x++)
+            {
+                float nx = (x / (textureSize - 1f) - 0.5f) * 2f;
+                float ny = (y / (textureSize - 1f) - 0.5f) * 2f;
+                float radius = Mathf.Sqrt((nx * nx + ny * ny) * 0.5f);
+                float alpha = Mathf.SmoothStep(0.42f, 1f, radius) * 0.38f;
+                pixels[y * textureSize + x] = new Color(0f, 0f, 0f, alpha);
+            }
+        }
+
+        vignetteTexture.SetPixels(pixels);
+        vignetteTexture.Apply(false, true);
+        vignetteSprite = Sprite.Create(vignetteTexture,
+            new Rect(0f, 0f, textureSize, textureSize), new Vector2(0.5f, 0.5f));
+        GameObject vignetteObject = new GameObject("Gameplay Vignette",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        vignetteObject.transform.SetParent(hudCanvas.transform, false);
+        vignetteObject.transform.SetAsFirstSibling();
+        RectTransform rect = vignetteObject.GetComponent<RectTransform>();
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+        Image image = vignetteObject.GetComponent<Image>();
+        image.sprite = vignetteSprite;
+        image.raycastTarget = false;
+    }
+
+    private void CreateScanlineOverlay()
+    {
+        const int textureHeight = 512;
+        scanlineTexture = new Texture2D(1, textureHeight, TextureFormat.RGBA32, false)
+        {
+            name = "Gameplay CRT Scanlines",
+            filterMode = FilterMode.Point,
+            wrapMode = TextureWrapMode.Clamp,
+            hideFlags = HideFlags.DontSave
+        };
+
+        Color[] pixels = new Color[textureHeight];
+        for (int y = 0; y < textureHeight; y++)
+        {
+            pixels[y] = y % 4 == 0
+                ? new Color(0f, 0f, 0f, 0.65f)
+                : Color.clear;
+        }
+
+        scanlineTexture.SetPixels(pixels);
+        scanlineTexture.Apply(false, true);
+        scanlineSprite = Sprite.Create(scanlineTexture,
+            new Rect(0f, 0f, 1f, textureHeight), new Vector2(0.5f, 0.5f), 100f);
+        scanlineSprite.name = "Gameplay CRT Scanlines";
+
+        GameObject overlayObject = new GameObject("CRT Scanline Overlay",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(CRTEffectManager));
+        overlayObject.transform.SetParent(hudCanvas.transform, false);
+        RectTransform rect = overlayObject.GetComponent<RectTransform>();
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = Vector2.zero;
+        rect.offsetMax = Vector2.zero;
+
+        Image image = overlayObject.GetComponent<Image>();
+        image.sprite = scanlineSprite;
+        image.type = Image.Type.Simple;
+        image.raycastTarget = false;
+
+        CRTEffectManager effect = overlayObject.GetComponent<CRTEffectManager>();
+        effect.minAlpha = 0.08f;
+        effect.maxAlpha = 0.22f;
+        effect.flickerSpeed = 12f;
+        effect.useRandomFlicker = false;
+    }
+
+    private void CreateCameraDust(Camera targetCamera)
+    {
+        if (targetCamera == null)
+        {
+            Debug.LogError("GameplayHud: Kamera untuk efek debu belum di-assign.", this);
+            return;
+        }
+
+        if (particleDustMaterial == null)
+        {
+            Debug.LogError("GameplayHud: Material efek debu belum di-assign.", this);
+            return;
+        }
+
+        GameObject dustObject = new GameObject("Camera Dust");
+        dustObject.transform.SetParent(targetCamera.transform, false);
+        dustObject.transform.localPosition = new Vector3(0f, 0f, 5f);
+        ParticleSystem particles = dustObject.AddComponent<ParticleSystem>();
+        particles.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+        ParticleSystem.MainModule main = particles.main;
+        main.loop = true;
+        main.duration = 16f;
+        main.startLifetime = new ParticleSystem.MinMaxCurve(12f, 20f);
+        main.startSpeed = new ParticleSystem.MinMaxCurve(0.015f, 0.08f);
+        main.startSize = new ParticleSystem.MinMaxCurve(0.035f, 0.075f);
+        main.startColor = new ParticleSystem.MinMaxGradient(
+            new Color(0.72f, 0.74f, 0.76f, 0.09f),
+            new Color(0.88f, 0.88f, 0.84f, 0.18f));
+        main.simulationSpace = ParticleSystemSimulationSpace.Local;
+        main.maxParticles = 32;
+        main.cullingMode = ParticleSystemCullingMode.Automatic;
+
+        ParticleSystem.EmissionModule emission = particles.emission;
+        emission.rateOverTime = 1.2f;
+        ParticleSystem.ShapeModule shape = particles.shape;
+        shape.shapeType = ParticleSystemShapeType.Box;
+        ParticleSystem.NoiseModule noise = particles.noise;
+        noise.enabled = true;
+        noise.strength = 0.035f;
+        noise.frequency = 0.15f;
+        noise.scrollSpeed = 0.08f;
+
+        ParticleSystemRenderer renderer = dustObject.GetComponent<ParticleSystemRenderer>();
+        renderer.sharedMaterial = particleDustMaterial;
+        renderer.renderMode = ParticleSystemRenderMode.Billboard;
+        renderer.sortingLayerName = "UI";
+        renderer.sortingOrder = 0;
+        UpdateDustBounds(targetCamera, shape);
+        particles.Play();
+        particles.Emit(20);
+
+        dustEmitters.Add(new DustEmitter
+        {
+            camera = targetCamera,
+            shape = shape,
+            orthographicSize = targetCamera.orthographicSize,
+            aspect = targetCamera.aspect
+        });
+    }
+
+    private static void UpdateDustBounds(Camera targetCamera, ParticleSystem.ShapeModule shape)
+    {
+        float height = targetCamera.orthographic
+            ? targetCamera.orthographicSize * 2f
+            : targetCamera.nearClipPlane * Mathf.Tan(targetCamera.fieldOfView * 0.5f * Mathf.Deg2Rad) * 2f;
+        shape.scale = new Vector3(height * targetCamera.aspect, height, 0.15f);
+    }
+
+    private void UpdateCameraDustBounds()
+    {
+        foreach (DustEmitter emitter in dustEmitters)
+        {
+            if (emitter.camera == null ||
+                (Mathf.Approximately(emitter.orthographicSize, emitter.camera.orthographicSize) &&
+                 Mathf.Approximately(emitter.aspect, emitter.camera.aspect)))
+            {
+                continue;
+            }
+
+            UpdateDustBounds(emitter.camera, emitter.shape);
+            emitter.orthographicSize = emitter.camera.orthographicSize;
+            emitter.aspect = emitter.camera.aspect;
+        }
+    }
+
+    private void AddSafeRoomLightFlicker()
+    {
+        GameObject safeRoom = GameObject.Find("Light Safe Room");
+        if (safeRoom == null)
+        {
+            Debug.LogWarning("GameplayHud: Lampu 'Light Safe Room' tidak ditemukan; efek kedip dilewati.", this);
+            return;
+        }
+
+        UnityEngine.Rendering.Universal.Light2D light = safeRoom.GetComponent<UnityEngine.Rendering.Universal.Light2D>();
+        if (light == null)
+        {
+            Debug.LogError("GameplayHud: Objek 'Light Safe Room' tidak memiliki Light2D.", safeRoom);
+            return;
+        }
+
+        if (safeRoom.GetComponent<LightFlicker2D>() == null)
+        {
+            safeRoom.AddComponent<LightFlicker2D>();
+        }
+    }
+
     private void CreateMapCamera(float mapAspect, bool editorPreview)
     {
-        GameObject cameraObject = new GameObject("School Map Camera", typeof(Camera));
+        GameObject cameraObject = new GameObject("School Map Camera", typeof(Camera),
+            typeof(UniversalAdditionalCameraData));
         if (editorPreview)
         {
             cameraObject.hideFlags = HideFlags.DontSaveInEditor;
         }
 
         mapCamera = cameraObject.GetComponent<Camera>();
+        UniversalAdditionalCameraData cameraData = cameraObject.GetComponent<UniversalAdditionalCameraData>();
+        cameraData.renderType = CameraRenderType.Base;
+        cameraData.renderPostProcessing = false;
         mapCamera.orthographic = true;
         mapCamera.clearFlags = CameraClearFlags.SolidColor;
         mapCamera.backgroundColor = new Color(0.07f, 0.08f, 0.1f, 1f);
         mapCamera.targetTexture = mapTexture;
         mapCamera.enabled = !editorPreview;
         mapCamera.aspect = mapAspect > 0f ? mapAspect : (float)MapTextureWidth / MapTextureHeight;
+        mapCamera.nearClipPlane = 0.01f;
+        mapCamera.farClipPlane = 1000f;
+        mapCamera.useOcclusionCulling = false;
 
-        int uiLayer = LayerMask.NameToLayer("UI");
-        if (uiLayer >= 0)
+        Camera arayaCamera = dayManager.CameraAraya;
+        if (arayaCamera != null)
         {
-            mapCamera.cullingMask &= ~(1 << uiLayer);
+            mapCamera.cullingMask = arayaCamera.cullingMask;
+            UniversalAdditionalCameraData arayaCameraData =
+                arayaCamera.GetComponent<UniversalAdditionalCameraData>();
+            if (arayaCameraData != null)
+            {
+                cameraData.SetRenderer(0);
+            }
+        }
+        else
+        {
+            int uiLayer = LayerMask.NameToLayer("UI");
+            if (uiLayer >= 0)
+            {
+                mapCamera.cullingMask &= ~(1 << uiLayer);
+            }
         }
     }
 
@@ -423,10 +698,26 @@ public class GameplayHud : MonoBehaviour
             return;
         }
 
+        CiputraInteraction ciputraNote = dayManager != null ? dayManager.NoteCiputra : null;
+        bool needsCiputraInteraction = dayManager != null && dayManager.currentDay == 2 &&
+            questOneCompleted && ciputraNote != null && ciputraNote.IsDay2Available &&
+            !ciputraNote.HasActivated;
+
         for (int i = 0; i < questTexts.Length; i++)
         {
             if (questTexts[i] == null)
             {
+                continue;
+            }
+
+            if (needsCiputraInteraction)
+            {
+                questTexts[i].text = i == 0
+                    ? "01  Find Ciputra's note - press F"
+                    : $"0{i + 1}  Locked - wake Ciputra first";
+                questTexts[i].color = i == 0
+                    ? new Color(1f, 0.86f, 0.58f, 1f)
+                    : new Color(0.62f, 0.6f, 0.62f, 1f);
                 continue;
             }
 
