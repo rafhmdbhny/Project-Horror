@@ -294,6 +294,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::MainMenuManager
   menuCanvas: {fileID: 298993728}
   menuPanel: {fileID: 513463903}
+  announcementVideoPlayer: {fileID: 2016869853}
 --- !u!1 &298993725
 GameObject:
   m_ObjectHideFlags: 0

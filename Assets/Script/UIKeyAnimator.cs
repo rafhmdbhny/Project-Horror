@@ -30,10 +30,11 @@ public class UIKeyAnimator : MonoBehaviour
         if (animFrames == null || animFrames.Length == 0) return;
 
         timer += Time.deltaTime;
+        float frameDuration = 1f / Mathf.Max(frameRate, 0.01f);
 
-        if (timer >= 1f / frameRate)
+        if (timer >= frameDuration)
         {
-            timer -= 1f / frameRate;
+            timer -= frameDuration;
             currentFrame = (currentFrame + 1) % animFrames.Length;
             UpdateSprite();
         }
@@ -41,7 +42,7 @@ public class UIKeyAnimator : MonoBehaviour
 
     private void UpdateSprite()
     {
-        if (animFrames.Length == 0) return;
+        if (animFrames == null || animFrames.Length == 0) return;
 
         if (uiImage != null)
         {

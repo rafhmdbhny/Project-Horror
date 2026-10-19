@@ -16,6 +16,9 @@ public class DayManager : MonoBehaviour
     [SerializeField] private Camera cameraCiputra;
     [SerializeField] private GameObject ciputraObject;
 
+    [Header("Quest Destinations")]
+    [SerializeField] private Transform exitObjectiveTarget;
+
     [Header("Note Ciputra Reference")]
     [SerializeField] private CiputraInteraction noteCiputra;
 
@@ -71,6 +74,7 @@ public class DayManager : MonoBehaviour
         }
 
         CreateRoomEntryBarriers();
+        UpdateDayState();
     }
 
     private void Start()
@@ -212,18 +216,15 @@ public class DayManager : MonoBehaviour
             return;
         }
 
-        if (currentDay == 1)
-        {
-            cameraAraya.rect = new Rect(0f, 0f, 1f, 1f);
-            cameraCiputra.gameObject.SetActive(false);
-            ciputraObject.SetActive(false);
-            return;
-        }
+        bool ciputraActivated = currentDay >= 2 &&
+            noteCiputra != null && noteCiputra.HasActivated;
 
-        cameraAraya.rect = new Rect(0f, 0f, 0.5f, 1f);
+        cameraAraya.rect = ciputraActivated
+            ? new Rect(0f, 0f, 0.5f, 1f)
+            : new Rect(0f, 0f, 1f, 1f);
         cameraCiputra.rect = new Rect(0.5f, 0f, 0.5f, 1f);
-        ciputraObject.SetActive(true);
-        cameraCiputra.gameObject.SetActive(true);
+        ciputraObject.SetActive(ciputraActivated);
+        cameraCiputra.gameObject.SetActive(ciputraActivated);
     }
 
     private void OnDestroy()
@@ -242,8 +243,35 @@ public class DayManager : MonoBehaviour
 
     public bool CanStartMissions => hasTalkedToLegendaryCat;
     public bool IsFinalNight => currentDay == 3 && isNight;
+    public bool AreDailyMissionsComplete
+    {
+        get
+        {
+            if (!CanStartMissions || allNotebookTriggers == null || allNotebookTriggers.Length == 0)
+            {
+                return false;
+            }
+
+            if (currentDay >= 2 && (noteCiputra == null || !noteCiputra.HasActivated))
+            {
+                return false;
+            }
+
+            foreach (QuizTrigger trigger in allNotebookTriggers)
+            {
+                if (trigger == null || trigger.gameObject.activeSelf)
+                {
+                    return false;
+                }
+            }
+
+            return true;
+        }
+    }
     public bool CanLeaveIntroRoom => hasTalkedToLegendaryCat || IsFinalNight;
     public bool IntroRoomLockActive => currentDay <= 3 && !CanLeaveIntroRoom;
+    public Transform ExitObjectiveTarget => exitObjectiveTarget;
+    public Transform BedroomObjectiveTarget => bedSpawnPoint;
 
     public void MarkLegendaryCatTalkedTo()
     {

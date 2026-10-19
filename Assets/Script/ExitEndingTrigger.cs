@@ -106,6 +106,28 @@ public class ExitEndingTrigger : MonoBehaviour
             return;
         }
 
+        RectTransform panelRect = videoPanelUI.GetComponent<RectTransform>();
+        if (panelRect != null)
+        {
+            panelRect.SetParent(null, false);
+            panelRect.anchorMin = Vector2.zero;
+            panelRect.anchorMax = Vector2.one;
+            panelRect.pivot = new Vector2(0.5f, 0.5f);
+            panelRect.anchoredPosition = Vector2.zero;
+            panelRect.sizeDelta = Vector2.zero;
+            panelRect.localPosition = Vector3.zero;
+            panelRect.localScale = Vector3.one;
+        }
+
+        Canvas videoCanvas = videoPanelUI.GetComponent<Canvas>();
+        if (videoCanvas == null)
+        {
+            videoCanvas = videoPanelUI.AddComponent<Canvas>();
+        }
+        videoCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        videoCanvas.overrideSorting = true;
+        videoCanvas.sortingOrder = 1000;
+
         Image background = videoPanelUI.GetComponent<Image>();
         if (background == null)
         {
@@ -197,6 +219,23 @@ public class ExitEndingTrigger : MonoBehaviour
     private void OnVideoError(VideoPlayer vp, string message)
     {
         Debug.LogError($"Video ending gagal diputar: {message}", this);
+        isPlaying = false;
+
+        if (vp != null)
+        {
+            vp.loopPointReached -= OnCreditVideoEnd;
+            vp.loopPointReached -= OnLegendaryCatRipVideoEnd;
+            vp.prepareCompleted -= OnVideoPrepared;
+            vp.errorReceived -= OnVideoError;
+            vp.Stop();
+        }
+
+        if (videoPanelUI != null)
+        {
+            videoPanelUI.SetActive(false);
+        }
+
+        LoadMainMenu();
     }
 
     private void OnCreditVideoEnd(VideoPlayer vp)

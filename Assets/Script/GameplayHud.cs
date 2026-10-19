@@ -9,6 +9,26 @@ public class GameplayHud : MonoBehaviour
 {
     private const int MapTextureWidth = 704;
     private const int MapTextureHeight = 400;
+    private static readonly string[] LockerObjectiveLabels =
+    {
+        "FIND KEY: LOCKER 1",
+        "FIND KEY: LOCKER 2",
+        "FIND KEY: LOCKER 3",
+        "FIND KEY: LOCKER 4",
+        "FIND KEY: LOCKER 5"
+    };
+    private static readonly string[] LockerObjectiveIds =
+    {
+        "locker-1", "locker-2", "locker-3", "locker-4", "locker-5"
+    };
+    private static readonly string[] NotebookObjectiveLabels =
+    {
+        "GO TO NOTEBOOK 1", "GO TO NOTEBOOK 2", "GO TO NOTEBOOK 3"
+    };
+    private static readonly string[] NotebookObjectiveIds =
+    {
+        "notebook-1", "notebook-2", "notebook-3"
+    };
 
     [Header("References")]
     [SerializeField] private DayManager dayManager;
@@ -29,6 +49,14 @@ public class GameplayHud : MonoBehaviour
     private RectTransform mapViewport;
     private RectTransform arayaMarker;
     private RectTransform ciputraMarker;
+    private RectTransform exitObjectiveMarker;
+    private GameObject directionPanel;
+    private RectTransform directionArrowRect;
+    private TextMeshProUGUI directionLabel;
+    private FloorPathGuide[] floorPathGuides;
+    private string activeObjectiveId;
+    private string displayedObjectiveLabel;
+    private int displayedObjectiveDistance = -1;
     private MapRoomMarker[] roomMarkers;
     private TextMeshProUGUI[] questTexts;
     private bool[] roomCompletionStates;
@@ -46,6 +74,133 @@ public class GameplayHud : MonoBehaviour
     {
         public QuizTrigger trigger;
         public RectTransform marker;
+    }
+
+    private void UpdateObjectiveGuide()
+    {
+        Transform target = GetActiveObjectiveTarget(out string objectiveLabel, out string objectiveId);
+        bool hasTarget = target != null;
+
+        if (directionPanel != null)
+        {
+            if (directionPanel.activeSelf != hasTarget)
+            {
+                directionPanel.SetActive(hasTarget);
+            }
+        }
+
+        if (hasTarget)
+        {
+            Vector2 direction = (Vector2)(target.position - araya.position);
+            if (direction.sqrMagnitude > 0.0001f && directionArrowRect != null)
+            {
+                directionArrowRect.localRotation = Quaternion.Euler(
+                    0f, 0f, Vector2.SignedAngle(Vector2.up, direction));
+            }
+
+            int distance = Mathf.RoundToInt(direction.magnitude);
+            if (directionLabel != null &&
+                (displayedObjectiveLabel != objectiveLabel || displayedObjectiveDistance != distance))
+            {
+                directionLabel.text = $"{objectiveLabel} - {distance}m";
+                displayedObjectiveLabel = objectiveLabel;
+                displayedObjectiveDistance = distance;
+            }
+        }
+
+        if (exitObjectiveMarker != null)
+        {
+            UpdateMarker(exitObjectiveMarker, hasTarget ? target.position : Vector3.zero, hasTarget);
+        }
+
+        if (activeObjectiveId != objectiveId)
+        {
+            activeObjectiveId = objectiveId;
+            for (int i = 0; floorPathGuides != null && i < floorPathGuides.Length; i++)
+            {
+                FloorPathGuide guide = floorPathGuides[i];
+                if (guide != null)
+                {
+                    guide.SetTrailActive(hasTarget && guide.ObjectiveId == objectiveId);
+                }
+            }
+        }
+    }
+
+    private Transform GetActiveObjectiveTarget(out string label, out string objectiveId)
+    {
+        label = string.Empty;
+        objectiveId = string.Empty;
+        if (dayManager == null)
+        {
+            return null;
+        }
+
+        if (dayManager.IsFinalNight)
+        {
+            LockerKeyManager lockerManager = LockerKeyManager.Instance;
+            if (lockerManager != null && lockerManager.hasKey)
+            {
+                label = "GO TO EXIT";
+                objectiveId = "exit";
+                return dayManager.ExitObjectiveTarget;
+            }
+
+            if (lockerManager != null && lockerManager.KeyLocker != null)
+            {
+                int lockerIndex = lockerManager.KeyLockerIndex;
+                if (lockerIndex < 0)
+                {
+                    return null;
+                }
+
+                label = lockerIndex < LockerObjectiveLabels.Length
+                    ? LockerObjectiveLabels[lockerIndex]
+                    : "FIND KEY: CHECK MAP";
+                objectiveId = lockerIndex < LockerObjectiveIds.Length
+                    ? LockerObjectiveIds[lockerIndex]
+                    : "locker";
+                return lockerManager.KeyLocker.transform;
+            }
+
+            return null;
+        }
+
+        if (dayManager.AreDailyMissionsComplete)
+        {
+            label = "GO TO BEDROOM";
+            objectiveId = "bedroom";
+            return dayManager.BedroomObjectiveTarget;
+        }
+
+        CiputraInteraction ciputraNote = dayManager.NoteCiputra;
+        if (dayManager.currentDay == 2 && dayManager.CanStartMissions &&
+            ciputraNote != null && ciputraNote.IsDay2Available && !ciputraNote.HasActivated)
+        {
+            label = "FIND CIPUTRA'S NOTE";
+            objectiveId = "ciputra-note";
+            return ciputraNote.transform;
+        }
+
+        QuizTrigger[] triggers = dayManager.allNotebookTriggers;
+        if (dayManager.CanStartMissions && triggers != null)
+        {
+            for (int i = 0; i < triggers.Length; i++)
+            {
+                if (triggers[i] != null && triggers[i].gameObject.activeSelf)
+                {
+                    label = i < NotebookObjectiveLabels.Length
+                        ? NotebookObjectiveLabels[i]
+                        : "GO TO THE NEXT NOTEBOOK";
+                    objectiveId = i < NotebookObjectiveIds.Length
+                        ? NotebookObjectiveIds[i]
+                        : "notebook";
+                    return triggers[i].transform;
+                }
+            }
+        }
+
+        return null;
     }
 
     private sealed class DustEmitter
@@ -85,11 +240,13 @@ public class GameplayHud : MonoBehaviour
         CreateCanvas();
         CreateVignette();
         CreateScanlineOverlay();
-        CreateCameraDust(dayManager.CameraAraya);
-        CreateCameraDust(dayManager.CameraCiputra);
+        CreateCameraDust(dayManager.CameraAraya, "Araya Camera Dust");
+        CreateCameraDust(dayManager.CameraCiputra, "Ciputra Camera Dust");
         AddSafeRoomLightFlicker();
         CreateMap();
         CreateQuestPanel();
+        CreateDirectionGuide();
+        floorPathGuides = FindObjectsByType<FloorPathGuide>(FindObjectsSortMode.None);
     }
 
     private void Update()
@@ -106,6 +263,7 @@ public class GameplayHud : MonoBehaviour
                 UpdateMarker(arayaMarker, araya.position, araya.gameObject.activeInHierarchy);
                 UpdateMarker(ciputraMarker, ciputra.position, ciputra.gameObject.activeInHierarchy);
                 UpdateRoomMarkers();
+                UpdateObjectiveGuide();
                 mapCamera.Render();
             }
 
@@ -136,6 +294,7 @@ public class GameplayHud : MonoBehaviour
         }
 
         UpdateQuestObjectives();
+        UpdateObjectiveGuide();
         if (!hasMapBounds)
         {
             return;
@@ -257,6 +416,14 @@ public class GameplayHud : MonoBehaviour
         mapViewport = null;
         arayaMarker = null;
         ciputraMarker = null;
+        exitObjectiveMarker = null;
+        directionPanel = null;
+        directionArrowRect = null;
+        directionLabel = null;
+        floorPathGuides = null;
+        activeObjectiveId = null;
+        displayedObjectiveLabel = null;
+        displayedObjectiveDistance = -1;
         roomMarkers = null;
         questTexts = null;
         roomCompletionStates = null;
@@ -343,6 +510,11 @@ public class GameplayHud : MonoBehaviour
         }
 
         FitMapCamera();
+        exitObjectiveMarker = CreateMapMarker("Objective Marker", "!",
+            new Color(1f, 0.86f, 0.18f, 1f));
+        exitObjectiveMarker.sizeDelta = new Vector2(34f, 34f);
+        exitObjectiveMarker.SetAsLastSibling();
+        exitObjectiveMarker.gameObject.SetActive(false);
     }
 
     private void CreateVignette()
@@ -433,7 +605,7 @@ public class GameplayHud : MonoBehaviour
         effect.useRandomFlicker = false;
     }
 
-    private void CreateCameraDust(Camera targetCamera)
+    private void CreateCameraDust(Camera targetCamera, string emitterName)
     {
         if (targetCamera == null)
         {
@@ -447,7 +619,7 @@ public class GameplayHud : MonoBehaviour
             return;
         }
 
-        GameObject dustObject = new GameObject("Camera Dust");
+        GameObject dustObject = new GameObject(emitterName);
         dustObject.transform.SetParent(targetCamera.transform, false);
         dustObject.transform.localPosition = new Vector3(0f, 0f, 5f);
         ParticleSystem particles = dustObject.AddComponent<ParticleSystem>();
@@ -489,16 +661,26 @@ public class GameplayHud : MonoBehaviour
             camera = targetCamera,
             shape = shape,
             orthographicSize = targetCamera.orthographicSize,
-            aspect = targetCamera.aspect
+            aspect = GetCameraViewportAspect(targetCamera)
         });
     }
 
     private static void UpdateDustBounds(Camera targetCamera, ParticleSystem.ShapeModule shape)
     {
+        float aspect = GetCameraViewportAspect(targetCamera);
         float height = targetCamera.orthographic
             ? targetCamera.orthographicSize * 2f
             : targetCamera.nearClipPlane * Mathf.Tan(targetCamera.fieldOfView * 0.5f * Mathf.Deg2Rad) * 2f;
-        shape.scale = new Vector3(height * targetCamera.aspect, height, 0.15f);
+        shape.scale = new Vector3(height * aspect, height, 0.15f);
+    }
+
+    private static float GetCameraViewportAspect(Camera targetCamera)
+    {
+        float viewportHeight = Screen.height * targetCamera.rect.height;
+        float viewportWidth = Screen.width * targetCamera.rect.width;
+        return viewportHeight > 0f && viewportWidth > 0f
+            ? viewportWidth / viewportHeight
+            : targetCamera.aspect;
     }
 
     private void UpdateCameraDustBounds()
@@ -507,14 +689,14 @@ public class GameplayHud : MonoBehaviour
         {
             if (emitter.camera == null ||
                 (Mathf.Approximately(emitter.orthographicSize, emitter.camera.orthographicSize) &&
-                 Mathf.Approximately(emitter.aspect, emitter.camera.aspect)))
+                 Mathf.Approximately(emitter.aspect, GetCameraViewportAspect(emitter.camera))))
             {
                 continue;
             }
 
             UpdateDustBounds(emitter.camera, emitter.shape);
             emitter.orthographicSize = emitter.camera.orthographicSize;
-            emitter.aspect = emitter.camera.aspect;
+            emitter.aspect = GetCameraViewportAspect(emitter.camera);
         }
     }
 
@@ -638,6 +820,31 @@ public class GameplayHud : MonoBehaviour
         UpdateQuestObjectives();
     }
 
+    private void CreateDirectionGuide()
+    {
+        directionPanel = CreatePanel("Objective Direction Guide", hudCanvas.transform,
+            new Color(0.12f, 0.08f, 0.1f, 0.94f));
+        RectTransform panelRect = directionPanel.GetComponent<RectTransform>();
+        panelRect.anchorMin = new Vector2(0.5f, 1f);
+        panelRect.anchorMax = new Vector2(0.5f, 1f);
+        panelRect.pivot = new Vector2(0.5f, 1f);
+        panelRect.anchoredPosition = new Vector2(0f, -18f);
+        panelRect.sizeDelta = new Vector2(560f, 64f);
+
+        directionArrowRect = CreateQuestLabel(directionPanel.transform, "Objective Direction Arrow",
+            "▲", 42f, new Vector2(12f, -4f), new Vector2(52f, 52f)).rectTransform;
+        directionArrowRect.anchorMin = new Vector2(0f, 0.5f);
+        directionArrowRect.anchorMax = new Vector2(0f, 0.5f);
+        directionArrowRect.pivot = new Vector2(0.5f, 0.5f);
+        directionArrowRect.anchoredPosition = new Vector2(36f, 0f);
+        directionArrowRect.sizeDelta = new Vector2(52f, 52f);
+
+        directionLabel = CreateQuestLabel(directionPanel.transform, "Objective Direction Label",
+            string.Empty, 23f, new Vector2(76f, -12f), new Vector2(466f, 40f));
+        directionLabel.alignment = TextAlignmentOptions.MidlineLeft;
+        directionPanel.SetActive(false);
+    }
+
     private static TextMeshProUGUI CreateQuestLabel(Transform parent, string objectName, string value,
         float fontSize, Vector2 position, Vector2 size)
     {
@@ -679,20 +886,28 @@ public class GameplayHud : MonoBehaviour
         QuizTrigger[] triggers = dayManager != null ? dayManager.allNotebookTriggers : null;
         if (dayManager != null && dayManager.IsFinalNight)
         {
+            bool hasKey = LockerKeyManager.Instance != null && LockerKeyManager.Instance.hasKey;
             for (int i = 0; i < questTexts.Length; i++)
             {
                 if (questTexts[i] != null)
                 {
                     questTexts[i].text = i == 0
-                        ? "01  Find the exit key in a locker"
-                        : i == 1
-                            ? "02  Avoid the enemy"
-                            : i == 2
-                                ? "03  Escape through the exit"
-                                : string.Empty;
-                    questTexts[i].color = i == 0
-                        ? new Color(1f, 0.86f, 0.58f, 1f)
-                        : Color.white;
+                        ? hasKey ? "01  Go to the exit" : "01  Run and find a key at a locker"
+                        : string.Empty;
+                    questTexts[i].color = new Color(1f, 0.86f, 0.58f, 1f);
+                }
+            }
+            return;
+        }
+
+        if (dayManager != null && dayManager.AreDailyMissionsComplete)
+        {
+            for (int i = 0; i < questTexts.Length; i++)
+            {
+                if (questTexts[i] != null)
+                {
+                    questTexts[i].text = i == 0 ? "01  Go to the bedroom" : string.Empty;
+                    questTexts[i].color = new Color(1f, 0.86f, 0.58f, 1f);
                 }
             }
             return;

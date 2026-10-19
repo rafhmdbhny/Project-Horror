@@ -1,4 +1,5 @@
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class CiputraInteraction : MonoBehaviour
 {
@@ -8,6 +9,7 @@ public class CiputraInteraction : MonoBehaviour
 
     [Header("Ciputra References")]
     [SerializeField] private GameObject ciputraObject;
+    private CiputraMovement ciputraMovement;
 
     [Header("UI Prompt (Tombol F)")]
     [SerializeField] private GameObject promptF; // UI gambar/teks tombol F di atas note
@@ -21,6 +23,19 @@ public class CiputraInteraction : MonoBehaviour
 
     void Start()
     {
+        if (ciputraObject != null)
+        {
+            ciputraMovement = ciputraObject.GetComponent<CiputraMovement>();
+            if (ciputraMovement == null)
+            {
+                Debug.LogError("CiputraInteraction: komponen CiputraMovement tidak ditemukan pada objek Ciputra.", ciputraObject);
+            }
+            else
+            {
+                ciputraMovement.SetCanMove(false);
+            }
+        }
+
         isDay2 = DayManager.Instance != null && DayManager.Instance.currentDay >= 2;
         UpdatePrompt();
     }
@@ -28,7 +43,8 @@ public class CiputraInteraction : MonoBehaviour
     void Update()
     {
         // 2. Pas Araya di dekat Note & pencet F
-        if (isDay2 && isPlayerInRange && !isActivated && Input.GetKeyDown(KeyCode.F))
+        if (isDay2 && isPlayerInRange && !isActivated &&
+            Keyboard.current != null && Keyboard.current.fKey.wasPressedThisFrame)
         {
             ActivateSplitScreenAndCiputra();
         }
@@ -44,9 +60,22 @@ public class CiputraInteraction : MonoBehaviour
     {
         isActivated = true;
 
+        if (ciputraMovement == null && ciputraObject != null)
+        {
+            ciputraMovement = ciputraObject.GetComponent<CiputraMovement>();
+        }
+
+        if (ciputraMovement == null)
+        {
+            Debug.LogError("CiputraInteraction: tidak dapat membuka gerakan karena CiputraMovement belum tersedia.", this);
+            isActivated = false;
+            return;
+        }
+
         // Munculkan Objek Ciputra & Kameranya
         if (ciputraObject != null) ciputraObject.SetActive(true);
         if (cameraCiputra != null) cameraCiputra.gameObject.SetActive(true);
+        ciputraMovement.SetCanMove(true);
 
         // Ubah layar jadi split-screen kiri-kanan.
         if (cameraAraya != null) cameraAraya.rect = new Rect(0f, 0f, 0.5f, 1f);     // Kiri

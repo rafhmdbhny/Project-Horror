@@ -30,6 +30,7 @@ public class SleepManager : MonoBehaviour
     private Action caughtVideoFinishedCallback;
 
     public bool IsPlaying => isPlaying;
+    public GameObject VideoPanelUI => videoPanelUI;
 
     private void Start()
     {
@@ -59,6 +60,26 @@ public class SleepManager : MonoBehaviour
         arayaRenderTexture = CreateRenderTexture("Araya Sleep Video");
         ciputraRenderTexture = CreateRenderTexture("Ciputra Sleep Video");
 
+        RectTransform panelRect = videoPanelUI.GetComponent<RectTransform>();
+        panelRect.SetParent(null, false);
+        panelRect.anchorMin = Vector2.zero;
+        panelRect.anchorMax = Vector2.one;
+        panelRect.pivot = new Vector2(0.5f, 0.5f);
+        panelRect.anchoredPosition = Vector2.zero;
+        panelRect.sizeDelta = Vector2.zero;
+        panelRect.localPosition = Vector3.zero;
+        panelRect.localScale = Vector3.one;
+
+        CanvasScaler scaler = videoPanelUI.GetComponent<CanvasScaler>();
+        if (scaler != null)
+        {
+            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+            scaler.referenceResolution = new Vector2(1920f, 1080f);
+            scaler.matchWidthOrHeight = 0.5f;
+        }
+
+        videoCanvas.overrideSorting = true;
+        videoCanvas.sortingOrder = 1000;
         arayaVideoImage.raycastTarget = false;
         arayaVideoImage.texture = arayaRenderTexture;
         ciputraVideoImage.texture = ciputraRenderTexture;
@@ -70,6 +91,18 @@ public class SleepManager : MonoBehaviour
 
         ConfigureVideoPlayer(arayaVideoPlayer, arayaRenderTexture);
         ConfigureVideoPlayer(ciputraVideoPlayer, ciputraRenderTexture);
+    }
+
+    public void SetVideoPanelActive(bool active)
+    {
+        if (videoCanvas != null)
+        {
+            videoCanvas.enabled = active;
+        }
+        else if (videoPanelUI != null)
+        {
+            videoPanelUI.SetActive(active);
+        }
     }
 
     public bool TryPlaySleepVideos(int day)
@@ -188,7 +221,12 @@ public class SleepManager : MonoBehaviour
 
         videoCanvas.enabled = true;
         SubscribeToVideoEvents();
-        WebGLVideoUtility.Play(arayaVideoPlayer, clip, this);
+
+        WebGLVideoUtility.Play(arayaVideoPlayer, clip, this, () =>
+        {
+            OnArayaVideoFinished(arayaVideoPlayer);
+        });
+
         return true;
     }
 
@@ -219,14 +257,12 @@ public class SleepManager : MonoBehaviour
 
     private static void ConfigureVideoPlayer(VideoPlayer player, RenderTexture target)
     {
-        if (player == null)
-        {
-            return;
-        }
+        if (player == null) return;
 
         player.playOnAwake = false;
         player.renderMode = VideoRenderMode.RenderTexture;
         player.aspectRatio = VideoAspectRatio.FitInside;
+        player.waitForFirstFrame = true;
         player.targetTexture = target;
     }
 
@@ -328,6 +364,7 @@ public class SleepManager : MonoBehaviour
             isPlaying = false;
             GameplayHud.SetCutscenePlaying(false);
             UnsubscribeFromVideoEvents();
+            if (videoCanvas != null) videoCanvas.enabled = false;
             source.Pause();
 
             Action onFinished = caughtVideoFinishedCallback;
@@ -348,10 +385,7 @@ public class SleepManager : MonoBehaviour
 
     private void CompleteSleepIfVideosFinished()
     {
-        if (!arayaVideoFinished || !ciputraVideoFinished)
-        {
-            return;
-        }
+        if (!arayaVideoFinished || !ciputraVideoFinished) return;
 
         UnsubscribeFromVideoEvents();
         arayaVideoPlayer.Stop();
@@ -362,7 +396,7 @@ public class SleepManager : MonoBehaviour
 
         isPlaying = false;
         GameplayHud.SetCutscenePlaying(false);
-        videoCanvas.enabled = false;
+        if (videoCanvas != null) videoCanvas.enabled = false;
 
         if (DayManager.Instance == null)
         {
@@ -375,7 +409,7 @@ public class SleepManager : MonoBehaviour
 
     private void OnVideoError(VideoPlayer source, string message)
     {
-        Debug.LogError($"SleepManager: Video tidur gagal diputar pada {source.name}: {message}", source);
+        Debug.LogError($"SleepManager: Video gagal diputar pada {source.name}: {message}", source);
         bool wasCaughtVideo = isCaughtVideoPlaying;
         isCaughtVideoPlaying = false;
         isPlaying = false;
@@ -389,7 +423,8 @@ public class SleepManager : MonoBehaviour
             ciputraVideoPlayer.Stop();
         }
 
-        videoCanvas.enabled = false;
+        if (videoCanvas != null) videoCanvas.enabled = false;
+
         if (wasCaughtVideo)
         {
             onCaughtVideoError?.Invoke();
@@ -401,19 +436,8 @@ public class SleepManager : MonoBehaviour
         GameplayHud.SetCutscenePlaying(false);
         UnsubscribeFromVideoEvents();
 
-        if (arayaRenderTexture != null)
-        {
-            arayaRenderTexture.Release();
-        }
-
-        if (ciputraRenderTexture != null)
-        {
-            ciputraRenderTexture.Release();
-        }
-
-        if (ciputraVideoImage != null)
-        {
-            Destroy(ciputraVideoImage.gameObject);
-        }
+        if (arayaRenderTexture != null) arayaRenderTexture.Release();
+        if (ciputraRenderTexture != null) ciputraRenderTexture.Release();
+        if (ciputraVideoImage != null) Destroy(ciputraVideoImage.gameObject);
     }
 }

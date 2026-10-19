@@ -1,17 +1,48 @@
+using System;
 using UnityEngine;
 using UnityEngine.Video;
 
 public static class WebGLVideoUtility
 {
-    public static void Play(VideoPlayer player, VideoClip clip, Object context)
+    public static void Play(VideoPlayer player, VideoClip clip, UnityEngine.Object context, Action onComplete = null)
     {
         if (player == null || clip == null)
         {
             Debug.LogError("VideoPlayer dan VideoClip harus tersedia sebelum video diputar.", context);
+            onComplete?.Invoke();
             return;
         }
 
         player.Stop();
+
+        void HandlePrepared(VideoPlayer source)
+        {
+            source.prepareCompleted -= HandlePrepared;
+            source.Play();
+        }
+
+        void HandleEnd(VideoPlayer source)
+        {
+            source.prepareCompleted -= HandlePrepared;
+            source.loopPointReached -= HandleEnd;
+            source.errorReceived -= HandleError;
+            source.Stop();
+            onComplete?.Invoke();
+        }
+
+        void HandleError(VideoPlayer source, string message)
+        {
+            source.prepareCompleted -= HandlePrepared;
+            source.loopPointReached -= HandleEnd;
+            source.errorReceived -= HandleError;
+            Debug.LogError($"Video gagal disiapkan dari URL '{source.url}': {message}", source);
+            onComplete?.Invoke();
+        }
+
+        player.prepareCompleted += HandlePrepared;
+        player.loopPointReached += HandleEnd;
+        player.errorReceived += HandleError;
+
         if (Application.platform != RuntimePlatform.WebGLPlayer)
         {
             player.source = VideoSource.VideoClip;
@@ -21,30 +52,13 @@ public static class WebGLVideoUtility
             return;
         }
 
-        string fileName = clip.name.EndsWith(".mp4", System.StringComparison.OrdinalIgnoreCase)
+        string fileName = clip.name.EndsWith(".mp4", StringComparison.OrdinalIgnoreCase)
             ? clip.name
             : clip.name + ".mp4";
+
         player.source = VideoSource.Url;
         player.clip = null;
-        player.url = $"{Application.streamingAssetsPath.TrimEnd('/', '\\')}/{fileName}";
-        player.prepareCompleted -= PlayWhenPrepared;
-        player.prepareCompleted += PlayWhenPrepared;
-        player.errorReceived -= OnVideoError;
-        player.errorReceived += OnVideoError;
+        player.url = System.IO.Path.Combine(Application.streamingAssetsPath, fileName);
         player.Prepare();
-    }
-
-    private static void PlayWhenPrepared(VideoPlayer player)
-    {
-        player.prepareCompleted -= PlayWhenPrepared;
-        player.errorReceived -= OnVideoError;
-        player.Play();
-    }
-
-    private static void OnVideoError(VideoPlayer player, string message)
-    {
-        player.prepareCompleted -= PlayWhenPrepared;
-        player.errorReceived -= OnVideoError;
-        Debug.LogError($"Video gagal disiapkan dari URL '{player.url}': {message}", player);
     }
 }

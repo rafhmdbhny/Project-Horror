@@ -6,9 +6,12 @@ using UnityEngine.Video;
 
 public class MainMenuManager : MonoBehaviour
 {
+    private const string AnnouncementVideoFileName = "Annoucement.mp4";
+
     [Header("Main Menu UI")]
     [SerializeField] private Canvas menuCanvas;
     [SerializeField] private GameObject menuPanel;
+    [SerializeField] private VideoPlayer announcementVideoPlayer;
 
     private const string VolumePreferenceKey = "MasterVolume";
     private const float DefaultVolume = 0.5f;
@@ -16,6 +19,10 @@ public class MainMenuManager : MonoBehaviour
     private Slider volumeSlider;
     private TMP_Text volumeValueText;
     private Sprite uiSprite;
+    private Canvas announcementCanvas;
+    private RenderTexture announcementRenderTexture;
+    private bool isStartingGame;
+    private bool hasLoadedGameplay;
 
     private void Awake()
     {
@@ -47,7 +54,144 @@ public class MainMenuManager : MonoBehaviour
 
     public void PlayGame()
     {
+        if (isStartingGame)
+        {
+            return;
+        }
+
+        if (announcementVideoPlayer == null)
+        {
+            Debug.LogError("MainMenuManager: VideoPlayer untuk Annoucement belum di-assign.", this);
+            return;
+        }
+
+        isStartingGame = true;
+        if (menuPanel != null)
+        {
+            menuPanel.SetActive(false);
+        }
+
+        announcementVideoPlayer.Stop();
+        announcementRenderTexture = new RenderTexture(
+            Mathf.Max(Screen.width, 1), Mathf.Max(Screen.height, 1), 0, RenderTextureFormat.ARGB32)
+        {
+            name = "Announcement Video"
+        };
+        announcementRenderTexture.Create();
+
+        GameObject canvasObject = new GameObject("Announcement Video Canvas",
+            typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
+        announcementCanvas = canvasObject.GetComponent<Canvas>();
+        announcementCanvas.renderMode = RenderMode.ScreenSpaceOverlay;
+        announcementCanvas.overrideSorting = true;
+        announcementCanvas.sortingOrder = 1000;
+
+        CanvasScaler scaler = canvasObject.GetComponent<CanvasScaler>();
+        scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
+        scaler.referenceResolution = new Vector2(1920f, 1080f);
+        scaler.matchWidthOrHeight = 0.5f;
+
+        GameObject displayObject = new GameObject("Announcement Video Display",
+            typeof(RectTransform), typeof(CanvasRenderer), typeof(RawImage));
+        displayObject.transform.SetParent(canvasObject.transform, false);
+        RectTransform displayRect = displayObject.GetComponent<RectTransform>();
+        displayRect.anchorMin = Vector2.zero;
+        displayRect.anchorMax = Vector2.one;
+        displayRect.offsetMin = Vector2.zero;
+        displayRect.offsetMax = Vector2.zero;
+
+        RawImage display = displayObject.GetComponent<RawImage>();
+        display.texture = announcementRenderTexture;
+        display.raycastTarget = false;
+
+        announcementVideoPlayer.source = VideoSource.Url;
+        announcementVideoPlayer.clip = null;
+        announcementVideoPlayer.url =
+            $"{Application.streamingAssetsPath.TrimEnd('/', '\\')}/{AnnouncementVideoFileName}";
+        announcementVideoPlayer.playOnAwake = false;
+        announcementVideoPlayer.isLooping = false;
+        announcementVideoPlayer.renderMode = VideoRenderMode.RenderTexture;
+        announcementVideoPlayer.targetTexture = announcementRenderTexture;
+        announcementVideoPlayer.aspectRatio = VideoAspectRatio.FitInside;
+        announcementVideoPlayer.waitForFirstFrame = true;
+        announcementVideoPlayer.prepareCompleted -= OnAnnouncementPrepared;
+        announcementVideoPlayer.loopPointReached -= OnAnnouncementFinished;
+        announcementVideoPlayer.errorReceived -= OnAnnouncementError;
+        announcementVideoPlayer.prepareCompleted += OnAnnouncementPrepared;
+        announcementVideoPlayer.loopPointReached += OnAnnouncementFinished;
+        announcementVideoPlayer.errorReceived += OnAnnouncementError;
+        announcementVideoPlayer.Prepare();
+    }
+
+    private void OnAnnouncementPrepared(VideoPlayer player)
+    {
+        player.prepareCompleted -= OnAnnouncementPrepared;
+        if (isStartingGame)
+        {
+            player.Play();
+        }
+    }
+
+    private void OnAnnouncementFinished(VideoPlayer player)
+    {
+        player.loopPointReached -= OnAnnouncementFinished;
+        LoadGameplay();
+    }
+
+    private void OnAnnouncementError(VideoPlayer player, string message)
+    {
+        Debug.LogError($"MainMenuManager: Announcement gagal diputar dari '{player.url}': {message}", this);
+        player.errorReceived -= OnAnnouncementError;
+        LoadGameplay();
+    }
+
+    private void LoadGameplay()
+    {
+        if (hasLoadedGameplay)
+        {
+            return;
+        }
+
+        hasLoadedGameplay = true;
+        if (announcementVideoPlayer != null)
+        {
+            announcementVideoPlayer.prepareCompleted -= OnAnnouncementPrepared;
+            announcementVideoPlayer.loopPointReached -= OnAnnouncementFinished;
+            announcementVideoPlayer.errorReceived -= OnAnnouncementError;
+            announcementVideoPlayer.Stop();
+            announcementVideoPlayer.targetTexture = null;
+        }
+
+        if (announcementRenderTexture != null)
+        {
+            announcementRenderTexture.Release();
+            Destroy(announcementRenderTexture);
+            announcementRenderTexture = null;
+        }
+
+        if (announcementCanvas != null)
+        {
+            Destroy(announcementCanvas.gameObject);
+            announcementCanvas = null;
+        }
+
         SceneManager.LoadScene("Gameplay");
+    }
+
+    private void OnDestroy()
+    {
+        if (announcementVideoPlayer != null)
+        {
+            announcementVideoPlayer.prepareCompleted -= OnAnnouncementPrepared;
+            announcementVideoPlayer.loopPointReached -= OnAnnouncementFinished;
+            announcementVideoPlayer.errorReceived -= OnAnnouncementError;
+        }
+
+        if (announcementRenderTexture != null)
+        {
+            announcementRenderTexture.Release();
+            Destroy(announcementRenderTexture);
+        }
     }
 
     public void OpenOptions()
